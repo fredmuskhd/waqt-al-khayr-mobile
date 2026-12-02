@@ -1,11 +1,11 @@
-import 'dart:math';
+﻿import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:waqt_al_khayr/app/route_access.dart';
-import 'package:waqt_al_khayr/core/database/app_database.dart';
-import 'package:waqt_al_khayr/core/database/backup_service.dart';
-import 'package:waqt_al_khayr/features/auth/domain/user_profile.dart';
+import 'package:waqt_al_khayr_mobile/app/route_access.dart';
+import 'package:waqt_al_khayr_mobile/core/database/app_database.dart';
+import 'package:waqt_al_khayr_mobile/core/database/backup_service.dart';
+import 'package:waqt_al_khayr_mobile/features/auth/domain/user_profile.dart';
 
 void main() {
   test('generateUuid produit des UUID v4 uniques', () {

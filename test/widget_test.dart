@@ -1,30 +1,139 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:waqt_al_khayr_mobile/main.dart';
+import 'package:waqt_al_khayr_mobile/app/app.dart';
+import 'package:waqt_al_khayr_mobile/app/navigation_shell.dart';
+import 'package:waqt_al_khayr_mobile/core/config/firebase_bootstrap.dart';
+import 'package:waqt_al_khayr_mobile/features/auth/data/auth_providers.dart';
+import 'package:waqt_al_khayr_mobile/features/auth/data/auth_repository.dart';
+import 'package:waqt_al_khayr_mobile/features/auth/domain/user_profile.dart';
+import 'package:waqt_al_khayr_mobile/features/onboarding/data/onboarding_store.dart';
+import 'package:waqt_al_khayr_mobile/firebase_options.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('generated Firebase options are available for supported platforms', () {
+    final options = [
+      DefaultFirebaseOptions.android,
+      DefaultFirebaseOptions.ios,
+      DefaultFirebaseOptions.macos,
+      DefaultFirebaseOptions.web,
+      DefaultFirebaseOptions.windows,
+    ];
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(options, hasLength(5));
+    for (final platformOptions in options) {
+      expect(platformOptions.projectId, isNotEmpty);
+      expect(platformOptions.apiKey, isNotEmpty);
+      expect(platformOptions.appId, isNotEmpty);
+    }
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  test('profile retains multiple self-service roles', () {
+    final profile = UserProfile.fromMap('user-1', {
+      'displayName': 'Amina Noor',
+      'email': 'amina@example.com',
+      'phoneNumber': '+212600000000',
+      'roles': ['donor', 'volunteer'],
+    });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(profile.roles, {UserRole.donor, UserRole.volunteer});
+    expect(profile.displayName, 'Amina Noor');
+  });
+
+  test('profile rejects unknown role values instead of granting access', () {
+    expect(
+      () => UserProfile.fromMap('user-1', {
+        'displayName': 'Amina Noor',
+        'email': 'amina@example.com',
+        'phoneNumber': '+212600000000',
+        'roles': ['superuser'],
+      }),
+      throwsFormatException,
+    );
+  });
+
+  testWidgets('Firebase initialization errors have a clear startup screen', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          firebaseBootstrapProvider.overrideWithValue(
+            const FirebaseBootstrapState.failed('invalid-options'),
+          ),
+        ],
+        child: const WaqtAlKhayrApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Connexion au service'), findsOneWidget);
+    expect(find.textContaining('invalid-options'), findsOneWidget);
+  });
+
+  testWidgets('onboarding is skipped after its completion is saved', (
+    tester,
+  ) async {
+    final onboardingStore = OnboardingStore(null);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          firebaseBootstrapProvider.overrideWithValue(
+            const FirebaseBootstrapState.ready(),
+          ),
+          onboardingStoreProvider.overrideWithValue(onboardingStore),
+          authSessionProvider.overrideWith(
+            (ref) => Stream.value(const AuthSession.signedOut()),
+          ),
+        ],
+        child: const WaqtAlKhayrApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Des initiatives près de vous'), findsOneWidget);
+
+    await tester.tap(find.text('Passer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ravi de vous revoir'), findsOneWidget);
+  });
+
+  testWidgets('public navigation exposes its five product sections', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: const AppNavigationShell(
+          isAdmin: false,
+          location: '/campaigns',
+          child: Center(child: Text('campaign route')),
+        ),
+      ),
+    );
+
+    expect(find.text('Accueil'), findsOneWidget);
+    expect(find.text('Campagnes'), findsOneWidget);
+    expect(find.text('Carte'), findsOneWidget);
+    expect(find.text('Mes actions'), findsOneWidget);
+    expect(find.text('Profil'), findsOneWidget);
+  });
+
+  testWidgets('admin navigation exposes its separate management sections', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: const AppNavigationShell(
+          isAdmin: true,
+          location: '/admin',
+          child: Center(child: Text('admin route')),
+        ),
+      ),
+    );
+
+    expect(find.text('Tableau'), findsOneWidget);
+    expect(find.text('Campagnes'), findsOneWidget);
+    expect(find.text('Engagements'), findsOneWidget);
+    expect(find.text('Utilisateurs'), findsOneWidget);
+    expect(find.text('Paramètres'), findsOneWidget);
   });
 }

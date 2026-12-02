@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "111123276995",
+    "project_id": "waqt-al-khayr",
+    "storage_bucket": "waqt-al-khayr.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:111123276995:android:4391dde26efc9b03b5ee76",
+        "android_client_info": {
+          "package_name": "com.example.waqt_al_khayr"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAtgnPOFk1FqIUBR2SLZuyF-JYpJEsyzi8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

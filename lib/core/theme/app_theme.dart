@@ -6,6 +6,7 @@ abstract final class AppColors {
   static const green = Color(0xFF27856A);
   static const ivory = Color(0xFFF3EFE5);
   static const gold = Color(0xFFD9A85C);
+  static const terracotta = Color(0xFFC1573B);
   static const ink = Color(0xFF172B26);
   static const muted = Color(0xFF71807B);
   static const line = Color(0xFFE5E9E6);

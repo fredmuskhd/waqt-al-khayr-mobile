@@ -5,10 +5,9 @@ import '../domain/user_profile.dart';
 
 class AuthRepository {
   AuthRepository({
-    required FirebaseAuth auth,
-    required FirebaseFirestore firestore,
-  }) : _auth = auth,
-       _firestore = firestore;
+    required this._auth,
+    required this._firestore,
+  });
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;

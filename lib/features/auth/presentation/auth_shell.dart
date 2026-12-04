@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
-
+import '../../../core/widgets/zellige_pattern.dart';
 class AuthShell extends StatelessWidget {
   const AuthShell({
     required this.title,
@@ -18,7 +18,10 @@ class AuthShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
+      body: Stack(
+        children: [
+          const Positioned.fill(child: ZelligePattern()),
+          SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
@@ -39,6 +42,8 @@ class AuthShell extends StatelessWidget {
             ),
           ),
         ),
+      ),
+        ],
       ),
     );
   }

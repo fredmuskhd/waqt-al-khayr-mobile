@@ -1,9 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/database/database_provider.dart';
 import '../../../../core/location/user_position_provider.dart';
 import '../../../../core/session/current_user_provider.dart';
-import '../../data/repositories/drift_campaign_repository.dart';
+import '../../data/repositories/firestore_campaign_repository.dart';
 import '../../domain/entities/campaign.dart';
 import '../../domain/entities/campaign_category.dart';
 import '../../domain/entities/campaign_overview.dart';
@@ -15,11 +15,11 @@ import '../../domain/services/campaign_query.dart';
 // -----------------------------------------------------------------------------
 
 final campaignRepositoryProvider = Provider<CampaignRepository>(
-  (ref) => DriftCampaignRepository(ref.watch(appDatabaseProvider)),
+  (ref) => FirestoreCampaignRepository(FirebaseFirestore.instance),
 );
 
 final favoriteRepositoryProvider = Provider<FavoriteRepository>(
-  (ref) => DriftFavoriteRepository(ref.watch(appDatabaseProvider)),
+  (ref) => FirestoreFavoriteRepository(FirebaseFirestore.instance),
 );
 
 // -----------------------------------------------------------------------------

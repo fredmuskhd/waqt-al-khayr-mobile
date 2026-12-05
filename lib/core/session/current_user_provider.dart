@@ -1,0 +1,49 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// Utilisateur connecté, tel que le module Campagnes en a besoin.
+class SessionUser {
+  const SessionUser({
+    required this.id,
+    required this.fullName,
+    this.isAdmin = false,
+  });
+
+  final String id;
+  final String fullName;
+  final bool isAdmin;
+}
+
+final _authUserProvider = StreamProvider<User?>(
+  (ref) => FirebaseAuth.instance.authStateChanges(),
+);
+
+/// TODO : vérifier avec l'équipe le nom de la collection (`users`).
+final _userDocProvider = StreamProvider.family<Map<String, dynamic>?, String>(
+  (ref, uid) => FirebaseFirestore.instance
+      .collection('users')
+      .doc(uid)
+      .snapshots()
+      .map((doc) => doc.data()),
+);
+
+/// Utilisateur courant, construit à partir de Firebase Auth et du document
+/// `users/{uid}`.
+///
+/// TODO : vérifier avec l'équipe le champ qui indique le rôle administrateur.
+/// Ce contrôle côté application ne remplace pas les règles de sécurité
+/// Firestore, qui doivent aussi réserver l'écriture aux admins.
+final currentUserProvider = Provider<SessionUser>((ref) {
+  final user =
+      ref.watch(_authUserProvider).value ?? FirebaseAuth.instance.currentUser;
+  if (user == null) return const SessionUser(id: '', fullName: '');
+
+  final data = ref.watch(_userDocProvider(user.uid)).value;
+  final name =
+      (data?['fullName'] ?? data?['name'] ?? user.displayName ?? user.email ?? '')
+          as String;
+  final isAdmin = data?['role'] == 'admin' || data?['isAdmin'] == true;
+
+  return SessionUser(id: user.uid, fullName: name, isAdmin: isAdmin);
+});

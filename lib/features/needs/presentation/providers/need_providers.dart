@@ -1,19 +1,19 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/database/database_provider.dart';
 import '../../../../core/errors/domain_exception.dart';
 import '../../../../core/session/current_user_provider.dart';
-import '../../data/repositories/drift_need_repository.dart';
+import '../../data/repositories/firestore_need_repository.dart';
 import '../../domain/entities/need.dart';
 import '../../domain/entities/need_transaction.dart';
 import '../../domain/repositories/need_repository.dart';
 
 final needRepositoryProvider = Provider<NeedRepository>(
-  (ref) => DriftNeedRepository(ref.watch(appDatabaseProvider)),
+  (ref) => FirestoreNeedRepository(FirebaseFirestore.instance),
 );
 
 final needTransactionRepositoryProvider = Provider<NeedTransactionRepository>(
-  (ref) => DriftNeedTransactionRepository(ref.watch(appDatabaseProvider)),
+  (ref) => FirestoreNeedTransactionRepository(FirebaseFirestore.instance),
 );
 
 /// Tous les besoins d'une campagne, actifs ET désactivés (espace admin).

@@ -45,13 +45,14 @@ Map<String, dynamic> campaignToMap(Campaign c) => {
       'updatedAt': Timestamp.fromDate(c.updatedAt),
     };
 
-/// TODO : à adapter aux champs réels de `CampaignCategory`
-/// (je n'ai pas vu `campaign_category.dart`). Seule cette fonction en dépend.
+/// Document Firestore -> entité [CampaignCategory].
 CampaignCategory categoryFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
   final d = doc.data() ?? const <String, dynamic>{};
   return CampaignCategory(
     id: doc.id,
     name: d['name'] as String? ?? '',
+    description: d['description'] as String?,
+    iconName: d['iconName'] as String?,
     position: (d['position'] as num?)?.toInt() ?? 0,
     isActive: d['isActive'] as bool? ?? true,
   );

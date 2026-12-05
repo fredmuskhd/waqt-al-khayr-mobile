@@ -81,7 +81,12 @@ class FirestoreCampaignRepository implements CampaignRepository {
         ),
     ];
   }
-
+  /// Statut « vivant » : calculé à partir des dates, sans rien écrire dans
+  /// Firestore (un donateur n'a pas le droit d'écrire).
+  Campaign _withLiveStatus(Campaign c) {
+    final next = CampaignLifecycle.automaticTransition(c, _now());
+    return next == null ? c : c.copyWith(status: next);
+  }
   /// Observe 3 collections et recalcule la liste à chaque modification :
   /// les barres de progression se mettent à jour automatiquement.
   @override
@@ -89,7 +94,9 @@ class FirestoreCampaignRepository implements CampaignRepository {
     Set<CampaignStatus>? statuses,
   }) {
     final campaigns = _campaigns.snapshots().map(
-      (s) => s.docs.map(campaignFromDoc).toList(growable: false),
+            (s) => s.docs
+          .map((d) => _withLiveStatus(campaignFromDoc(d)))
+          .toList(growable: false),
     );
     final activeNeeds = _needs
         .where('isActive', isEqualTo: true)
@@ -123,7 +130,7 @@ class FirestoreCampaignRepository implements CampaignRepository {
       List<Need> n,
     ) {
       if (!doc.exists) return null;
-      final list = _group([campaignFromDoc(doc)], cat, n);
+            final list = _group([_withLiveStatus(campaignFromDoc(doc))], cat, n);
       return list.isEmpty ? null : list.first;
     });
   }

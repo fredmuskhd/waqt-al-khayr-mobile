@@ -70,8 +70,7 @@ class CampaignsPage extends ConsumerWidget {
                   );
                 }
                 return RefreshIndicator(
-                  onRefresh: () =>
-                      ref.refresh(automaticStatusRefreshProvider.future),
+                                    onRefresh: () => ref.refresh(publicCampaignsProvider.future),
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     itemCount: list.length,

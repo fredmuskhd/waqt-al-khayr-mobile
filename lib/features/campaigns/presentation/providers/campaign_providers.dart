@@ -30,14 +30,6 @@ final categoriesProvider = StreamProvider<List<CampaignCategory>>(
   (ref) => ref.watch(campaignRepositoryProvider).watchCategories(),
 );
 
-/// Met à jour les statuts dépendant des dates (programmée → en cours →
-/// terminée) à l'ouverture des listes.
-final automaticStatusRefreshProvider = FutureProvider<int>(
-  (ref) => ref
-      .watch(campaignRepositoryProvider)
-      .refreshAutomaticStatuses(DateTime.now()),
-);
-
 // -----------------------------------------------------------------------------
 // Filtres
 // -----------------------------------------------------------------------------
@@ -79,15 +71,13 @@ final adminCampaignFilterProvider =
 /// Toutes les campagnes visibles publiquement (programmées, en cours,
 /// terminées), réactives.
 final publicCampaignsProvider = StreamProvider<List<CampaignOverview>>((ref) {
-  ref.watch(automaticStatusRefreshProvider);
   return ref
       .watch(campaignRepositoryProvider)
       .watchCampaigns(statuses: CampaignStatus.publicStatuses);
 });
 
 /// Toutes les campagnes, tous statuts confondus (espace admin).
-final adminCampaignsProvider = StreamProvider<List<CampaignOverview>>((ref) {
-  ref.watch(automaticStatusRefreshProvider);
+final adminCampaignsProvider = StreamProvider<List<CampaignOverview>>((ref) {  
   return ref.watch(campaignRepositoryProvider).watchCampaigns();
 });
 

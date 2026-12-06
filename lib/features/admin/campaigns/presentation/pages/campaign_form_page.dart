@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../../core/errors/domain_exception.dart';
 import '../../../../../core/location/user_position_provider.dart';
@@ -12,6 +15,7 @@ import '../../../../../core/utils/id_generator.dart';
 import '../../../../../core/widgets/confirm_dialog.dart';
 import '../../../../../core/widgets/empty_state.dart';
 import '../../../../campaigns/campaign_paths.dart';
+import 'location_picker_page.dart';
 import '../../../../campaigns/domain/entities/campaign.dart';
 import '../../../../campaigns/domain/entities/campaign_category.dart';
 import '../../../../campaigns/domain/entities/campaign_overview.dart';
@@ -274,18 +278,35 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
   }
 
   Future<void> _pickCover() async {
-    final controller = TextEditingController(text: _coverImage ?? '');
-    final url = await showDialog<String>(
+    final current = _coverImage;
+    final controller = TextEditingController(
+      text: current != null && current.startsWith('https://') ? current : '',
+    );
+    final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Image de couverture'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-            labelText: 'Lien de l\'image (https://...)',
-          ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(100, 46)),
+              onPressed: () => Navigator.pop(ctx, '__gallery__'),
+              icon: const Icon(CupertinoIcons.photo),
+              label: const Text('Choisir dans la galerie'),
+            ),
+            const SizedBox(height: 16),
+            const Text('ou coller un lien'),
+            const SizedBox(height: 8),
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'Lien de l\'image (https://...)',
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -301,16 +322,52 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
       ),
     );
     controller.dispose();
-    if (url == null || !mounted) return;
-    if (url.isEmpty) {
+    if (result == null || !mounted) return;
+    if (result == '__gallery__') {
+      await _pickFromGallery();
+      return;
+    }
+    if (result.isEmpty) {
       setState(() => _coverImage = null);
       return;
     }
-    if (!url.startsWith('https://')) {
+    if (!result.startsWith('https://')) {
       showSnack(context, 'Le lien doit commencer par https://', error: true);
       return;
     }
-    setState(() => _coverImage = url);
+    setState(() => _coverImage = result);
+  }
+
+  Future<void> _pickFromGallery() async {
+    try {
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 900,
+        maxHeight: 900,
+        imageQuality: 60,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (bytes.length > 300 * 1024) {
+        if (mounted) {
+          showSnack(
+            context,
+            'Image trop lourde (max 300 Ko). Choisissez-en une plus petite.',
+            error: true,
+          );
+        }
+        return;
+      }
+      final mime =
+          file.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
+      if (mounted) {
+        setState(() => _coverImage = 'data:$mime;base64,${base64Encode(bytes)}');
+      }
+    } catch (e) {
+      if (mounted) {
+        showSnack(context, 'Impossible de charger l\'image : $e', error: true);
+      }
+    }
   }
   Future<DateTime?> _pickDateTime(DateTime? initial, TimeOfDay defaultTime) async {
     final now = DateTime.now();
@@ -905,6 +962,28 @@ class _LocationStep extends ConsumerWidget {
                   ? 'Position actuelle indisponible'
                   : 'Utiliser ma position actuelle',
             ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () async {
+              final result = await Navigator.of(context).push<List<double>>(
+                MaterialPageRoute(
+                  builder: (_) => LocationPickerPage(
+                    initialLatitude: NeedValidator.parseQuantity(latitude.text),
+                    initialLongitude:
+                        NeedValidator.parseQuantity(longitude.text),
+                  ),
+                ),
+              );
+              if (result != null) {
+                latitude.text = result[0].toStringAsFixed(6);
+                longitude.text = result[1].toStringAsFixed(6);
+              }
+            },
+            icon: const Icon(CupertinoIcons.map),
+            label: const Text('Choisir sur la carte'),
           ),
         ),
         Text(

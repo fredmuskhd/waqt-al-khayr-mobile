@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
@@ -172,7 +173,15 @@ class CampaignCover extends StatelessWidget {
     final path = imagePath;
     final placeholder = _Placeholder(iconName: iconName);
     Widget image;
-    if (path != null && (path.startsWith('http://') || path.startsWith('https://'))) {
+    if (path != null && path.startsWith('data:image')) {
+      image = Image.memory(
+        base64Decode(path.substring(path.indexOf(',') + 1)),
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        errorBuilder: (context, error, stack) => placeholder,
+      );
+    } else if (path != null &&
+        (path.startsWith('http://') || path.startsWith('https://'))) {
       image = Image.network(
         path,
         fit: BoxFit.cover,

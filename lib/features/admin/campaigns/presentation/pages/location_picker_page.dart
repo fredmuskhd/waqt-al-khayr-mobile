@@ -77,10 +77,9 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                       ),
                     ],
                   ),
-                const RichAttributionWidget(
-                  attributions: [
-                    TextSourceAttribution('© OpenStreetMap contributors'),
-                  ],
+                ExpandableAttributionLayer(
+                  expandedBuilder: (context) =>
+                      const Text('© OpenStreetMap contributors'),
                 ),
               ],
             ),

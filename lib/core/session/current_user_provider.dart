@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../features/auth/data/auth_providers.dart' show currentProfileProvider;
+import '../../features/auth/domain/user_profile.dart' show UserRole;
 
 /// Utilisateur connecté, tel que le module Campagnes en a besoin.
 class SessionUser {
@@ -43,8 +45,10 @@ final currentUserProvider = Provider<SessionUser>((ref) {
   final name =
       (data?['fullName'] ?? data?['name'] ?? user.displayName ?? user.email ?? '')
           as String;
+  final profile = ref.watch(currentProfileProvider);
   final rolesField = data?['roles'];
   final isAdmin =
+      profile?.roles.contains(UserRole.admin) == true ||
       (rolesField is List && rolesField.contains('admin')) ||
       data?['role'] == 'admin' ||
       data?['isAdmin'] == true;

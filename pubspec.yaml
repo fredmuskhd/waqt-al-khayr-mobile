@@ -57,12 +57,34 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   build_runner: ^2.17.1
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/images/app_icon.png"
+  adaptive_icon_background: "#F2EADD"
+  adaptive_icon_foreground: "assets/images/app_icon_adaptive.png"
+
+flutter_native_splash:
+  color: "#F2EADD"
+  image: assets/images/logo_symbol.png
+  android: true
+  ios: false
+  web: false
+  android_12:
+    color: "#F2EADD"
+    image: assets/images/app_icon_adaptive.png
+
 flutter:
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/images/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -74,6 +74,7 @@ service cloud.firestore {
     match /favorites/{favoriteId} {
       allow read, write: if signedIn()
         && favoriteId.matches(request.auth.uid + '_.*');
+      allow read, delete: if isPlatformAdmin();
     }
   }
 }

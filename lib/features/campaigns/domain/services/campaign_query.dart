@@ -84,7 +84,8 @@ abstract final class CampaignQuery {
 
     final result = source.where((o) {
       final c = o.campaign;
-      if (filter.categoryId != null && c.categoryId != filter.categoryId) {
+      if (filter.categoryId != null &&
+          !c.allCategoryIds.contains(filter.categoryId)) {
         return false;
       }
       if (filter.adminStatus != null && c.status != filter.adminStatus) {

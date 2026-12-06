@@ -14,6 +14,10 @@ Campaign campaignFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     description: d['description'] as String? ?? '',
     coverImage: d['coverImage'] as String?,
     categoryId: d['categoryId'] as String?,
+    additionalCategoryIds:
+        ((d['additionalCategoryIds'] as List?) ?? const <dynamic>[])
+            .whereType<String>()
+            .toList(),
     organizerId: d['organizerId'] as String?,
     startDate: readDate(d['startDate']),
     endDate: readDate(d['endDate']),
@@ -33,6 +37,7 @@ Map<String, dynamic> campaignToMap(Campaign c) => {
       'description': c.description,
       'coverImage': c.coverImage,
       'categoryId': c.categoryId,
+      'additionalCategoryIds': c.additionalCategoryIds,
       'organizerId': c.organizerId,
       'startDate': toTimestamp(c.startDate),
       'endDate': toTimestamp(c.endDate),

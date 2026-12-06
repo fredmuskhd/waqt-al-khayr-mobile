@@ -55,6 +55,7 @@ class Campaign {
     this.description = '',
     this.coverImage,
     this.categoryId,
+    this.additionalCategoryIds = const [],
     this.organizerId,
     this.startDate,
     this.endDate,
@@ -71,6 +72,9 @@ class Campaign {
   /// Chemin local (image choisie dans la galerie) ou URL http(s).
   final String? coverImage;
   final String? categoryId;
+
+  /// Catégories supplémentaires (la principale reste dans [categoryId]).
+  final List<String> additionalCategoryIds;
   final String? organizerId;
   final DateTime? startDate;
   final DateTime? endDate;
@@ -87,12 +91,19 @@ class Campaign {
 
   bool get hasCoordinates => latitude != null && longitude != null;
 
+  /// Catégorie principale + catégories supplémentaires, sans doublon.
+  List<String> get allCategoryIds => [
+        ?categoryId,
+        ...additionalCategoryIds.where((id) => id != categoryId),
+      ];
+
   Campaign copyWith({
     String? id,
     String? title,
     String? description,
     String? Function()? coverImage,
     String? Function()? categoryId,
+    List<String>? additionalCategoryIds,
     String? Function()? organizerId,
     DateTime? Function()? startDate,
     DateTime? Function()? endDate,
@@ -110,6 +121,8 @@ class Campaign {
       description: description ?? this.description,
       coverImage: coverImage != null ? coverImage() : this.coverImage,
       categoryId: categoryId != null ? categoryId() : this.categoryId,
+      additionalCategoryIds:
+          additionalCategoryIds ?? this.additionalCategoryIds,
       organizerId: organizerId != null ? organizerId() : this.organizerId,
       startDate: startDate != null ? startDate() : this.startDate,
       endDate: endDate != null ? endDate() : this.endDate,
@@ -130,6 +143,7 @@ class Campaign {
         'description': description,
         'cover_image': coverImage,
         'category_id': categoryId,
+        'additional_category_ids': additionalCategoryIds,
         'organizer_id': organizerId,
         'start_date': startDate?.toIso8601String(),
         'end_date': endDate?.toIso8601String(),
@@ -154,6 +168,10 @@ class Campaign {
       description: map['description'] as String? ?? '',
       coverImage: map['cover_image'] as String?,
       categoryId: map['category_id'] as String?,
+      additionalCategoryIds: (map['additional_category_ids'] as List?)
+              ?.whereType<String>()
+              .toList() ??
+          const [],
       organizerId: map['organizer_id'] as String?,
       startDate: date('start_date'),
       endDate: date('end_date'),

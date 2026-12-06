@@ -54,6 +54,7 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
   late final String _campaignId = widget.campaignId ?? newId();
   Campaign? _existing;
   String? _categoryId;
+  List<String> _extraCategoryIds = [];
   String? _coverImage;
   DateTime? _start;
   DateTime? _end;
@@ -139,6 +140,7 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
       _latitude.text = campaign.latitude?.toString() ?? '';
       _longitude.text = campaign.longitude?.toString() ?? '';
       _categoryId = campaign.categoryId;
+      _extraCategoryIds = List.of(campaign.additionalCategoryIds);
       _coverImage = campaign.coverImage;
       _start = campaign.startDate;
       _end = campaign.endDate;
@@ -158,6 +160,7 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
       description: _description.text.trim(),
       coverImage: _coverImage,
       categoryId: _categoryId,
+      additionalCategoryIds: _extraCategoryIds,
       organizerId: _existing?.organizerId ?? ref.read(currentUserProvider).id,
       startDate: _start,
       endDate: _end,
@@ -333,6 +336,22 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
     return DateTime(date.year, date.month, date.day, t.hour, t.minute);
   }
 
+  void _toggleCategory(String id) {
+    setState(() {
+      final all = [
+        ?_categoryId,
+        ..._extraCategoryIds,
+      ];
+      if (all.contains(id)) {
+        all.remove(id);
+      } else {
+        all.add(id);
+      }
+      _categoryId = all.isEmpty ? null : all.first;
+      _extraCategoryIds = all.length > 1 ? all.sublist(1) : [];
+    });
+  }
+
   void _addNeed() {
     setState(() => _needs.add(_NeedDraft(onChanged: _onFieldChanged)));
   }
@@ -441,8 +460,11 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
                 title: _title,
                 description: _description,
                 categories: categories,
-                categoryId: _categoryId,
-                onCategory: (id) => setState(() => _categoryId = id),
+                selectedIds: [
+                  ?_categoryId,
+                  ..._extraCategoryIds,
+                ],
+                onToggleCategory: _toggleCategory,
                 coverImage: _coverImage,
                 onPickCover: _pickCover,
                 onRemoveCover: () => setState(() => _coverImage = null),
@@ -646,8 +668,8 @@ class _InfoStep extends StatelessWidget {
     required this.title,
     required this.description,
     required this.categories,
-    required this.categoryId,
-    required this.onCategory,
+    required this.selectedIds,
+    required this.onToggleCategory,
     required this.coverImage,
     required this.onPickCover,
     required this.onRemoveCover,
@@ -657,8 +679,8 @@ class _InfoStep extends StatelessWidget {
   final TextEditingController title;
   final TextEditingController description;
   final List<CampaignCategory> categories;
-  final String? categoryId;
-  final ValueChanged<String?> onCategory;
+  final List<String> selectedIds;
+  final ValueChanged<String> onToggleCategory;
   final String? coverImage;
   final VoidCallback onPickCover;
   final VoidCallback onRemoveCover;
@@ -668,7 +690,9 @@ class _InfoStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final selectedCategory =
-        categories.where((c) => c.id == categoryId).firstOrNull;
+        categories
+            .where((c) => c.id == (selectedIds.isEmpty ? null : selectedIds.first))
+            .firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -697,7 +721,7 @@ class _InfoStep extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Text('Catégorie *', style: theme.textTheme.labelLarge),
+        Text('Catégories * (une ou plusieurs)', style: theme.textTheme.labelLarge),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -707,8 +731,8 @@ class _InfoStep extends StatelessWidget {
               ChoiceChip(
                 avatar: Icon(CategoryIcons.of(cat.iconName), size: 16),
                 label: Text(cat.name),
-                selected: cat.id == categoryId,
-                onSelected: (selected) => onCategory(selected ? cat.id : null),
+                selected: selectedIds.contains(cat.id),
+                onSelected: (_) => onToggleCategory(cat.id),
               ),
           ],
         ),

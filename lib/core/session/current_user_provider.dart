@@ -21,7 +21,7 @@ final _authUserProvider = StreamProvider<User?>(
   (ref) => FirebaseAuth.instance.authStateChanges(),
 );
 
-/// Profil lu dans la collection `users` (document `users/{uid}`).
+/// Profil lu dans la collection users (document users/{uid}).
 final _userDocProvider = StreamProvider.family<Map<String, dynamic>?, String>(
   (ref, uid) => FirebaseFirestore.instance
       .collection('users')
@@ -33,7 +33,7 @@ final _userDocProvider = StreamProvider.family<Map<String, dynamic>?, String>(
 /// Utilisateur courant, construit à partir de Firebase Auth et du document
 /// `users/{uid}`.
 ///
-/// Le rôle administrateur vient de oles (liste contenant dmin) dans le profil de session, avec ole et isAdmin en secours.
+/// Le rôle administrateur vient de roles (liste contenant admin) dans le profil de session, avec role et isAdmin en secours.
 /// Ce contrôle côté application ne remplace pas les règles de sécurité
 /// Firestore, qui doivent aussi réserver l'écriture aux admins.
 final currentUserProvider = Provider<SessionUser>((ref) {

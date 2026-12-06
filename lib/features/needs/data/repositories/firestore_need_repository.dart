@@ -115,8 +115,7 @@ class FirestoreNeedTransactionRepository implements NeedTransactionRepository {
       _db.collection('need_transactions');
 
   /// Nom de l'auteur, copié dans le mouvement pour l'historique.
-  /// Lit le nom dans users/{uid} (ullName, displayName ou 
-ame).
+  /// Lit le nom dans users/{uid} (fullName, displayName ou name).
   Future<String?> _readUserName(String userId) async {
     try {
       final snap = await _db.collection('users').doc(userId).get();

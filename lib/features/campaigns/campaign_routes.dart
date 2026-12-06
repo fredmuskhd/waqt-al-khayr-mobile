@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 
+import '../../app/routes.dart';
 import '../admin/campaigns/presentation/pages/admin_campaigns_page.dart';
 import '../admin/campaigns/presentation/pages/campaign_form_page.dart';
 import '../admin/campaigns/presentation/pages/campaign_preview_page.dart';
@@ -41,6 +42,11 @@ final List<RouteBase> campaignPublicRoutes = [
 ];
 
 final List<RouteBase> campaignAdminRoutes = [
+  // Entree Besoins et collectes du menu admin : on choisit d'abord une campagne.
+  GoRoute(
+    path: AppRoutes.adminNeeds,
+    redirect: (context, state) => CampaignPaths.admin,
+  ),
   GoRoute(
     path: CampaignPaths.admin,
     builder: (context, state) => const AdminCampaignsPage(),

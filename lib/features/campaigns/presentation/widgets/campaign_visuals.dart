@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -151,7 +150,7 @@ class SoftProgressBar extends StatelessWidget {
   }
 }
 
-/// Image de couverture : URL, fichier local ou visuel par défaut.
+/// Image de couverture : URL https, image data:image ou visuel par défaut.
 class CampaignCover extends StatelessWidget {
   const CampaignCover({
     super.key,
@@ -184,12 +183,6 @@ class CampaignCover extends StatelessWidget {
         (path.startsWith('http://') || path.startsWith('https://'))) {
       image = Image.network(
         path,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stack) => placeholder,
-      );
-    } else if (path != null && path.isNotEmpty) {
-      image = Image.file(
-        File(path),
         fit: BoxFit.cover,
         errorBuilder: (context, error, stack) => placeholder,
       );

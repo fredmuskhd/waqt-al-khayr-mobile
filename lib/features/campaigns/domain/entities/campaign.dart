@@ -69,7 +69,7 @@ class Campaign {
   final String title;
   final String description;
 
-  /// Chemin local (image choisie dans la galerie) ou URL http(s).
+  /// URL https ou image data:image (base64) choisie dans la galerie.
   final String? coverImage;
   final String? categoryId;
 

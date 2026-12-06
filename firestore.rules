@@ -48,5 +48,33 @@ service cloud.firestore {
     match /app_settings/{document} {
       allow read, write: if isPlatformAdmin();
     }
+
+    // --- Module campagnes, besoins et collectes (Wafae) ---
+
+    match /campaigns/{campaignId} {
+      allow read: if true;
+      allow write: if isPlatformAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isPlatformAdmin();
+    }
+
+    match /needs/{needId} {
+      allow read: if true;
+      allow write: if isPlatformAdmin();
+    }
+
+    match /need_transactions/{transactionId} {
+      allow read, write: if isPlatformAdmin();
+    }
+
+    // id du document = {userId}_{campaignId}
+    match /favorites/{favoriteId} {
+      allow read, write: if signedIn()
+        && favoriteId.matches(request.auth.uid + '_.*');
+      allow read, delete: if isPlatformAdmin();
+    }
   }
 }

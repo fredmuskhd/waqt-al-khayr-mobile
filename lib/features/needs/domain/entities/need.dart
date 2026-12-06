@@ -87,36 +87,4 @@ class Need {
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
-
-  /// Sérialisation (export, future synchronisation Firebase).
-  Map<String, Object?> toMap() => {
-        'id': id,
-        'campaign_id': campaignId,
-        'name': name,
-        'description': description,
-        'target_quantity': targetQuantity,
-        'unit': unit,
-        'received_quantity': receivedQuantity,
-        'distributed_quantity': distributedQuantity,
-        'is_urgent': isUrgent,
-        'is_active': isActive,
-        'created_at': createdAt.toIso8601String(),
-        'updated_at': updatedAt.toIso8601String(),
-      };
-
-  factory Need.fromMap(Map<String, Object?> map) => Need(
-        id: map['id']! as String,
-        campaignId: map['campaign_id']! as String,
-        name: map['name']! as String,
-        description: map['description'] as String?,
-        targetQuantity: (map['target_quantity']! as num).toDouble(),
-        unit: map['unit']! as String,
-        receivedQuantity: (map['received_quantity'] as num? ?? 0).toDouble(),
-        distributedQuantity:
-            (map['distributed_quantity'] as num? ?? 0).toDouble(),
-        isUrgent: map['is_urgent'] as bool? ?? false,
-        isActive: map['is_active'] as bool? ?? true,
-        createdAt: DateTime.parse(map['created_at']! as String),
-        updatedAt: DateTime.parse(map['updated_at']! as String),
-      );
 }

@@ -67,16 +67,4 @@ class NeedTransaction {
         TransactionType.adjustmentOut => receivedAfter + quantity,
         TransactionType.distributed => receivedAfter,
       };
-
-  Map<String, Object?> toMap() => {
-        'id': id,
-        'need_id': needId,
-        'user_id': userId,
-        'transaction_type': type.dbValue,
-        'quantity': quantity,
-        'note': note,
-        'received_after': receivedAfter,
-        'distributed_after': distributedAfter,
-        'created_at': createdAt.toIso8601String(),
-      };
 }

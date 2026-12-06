@@ -40,11 +40,7 @@ dependencies:
   firebase_auth: ^7.1.0
   cloud_firestore: ^7.2.0
   shared_preferences: ^2.5.6
-  drift: ^2.35.4
-  drift_flutter: ^0.3.1
-  path_provider: ^2.1.6
   uuid: ^4.6.0
-  image_picker: ^1.2.4
   share_plus: ^13.3.1
 dev_dependencies:
   flutter_test:
@@ -57,12 +53,6 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   build_runner: ^2.17.1
-  drift_dev: ^2.35.3
-
-# For information on the generic Dart part of this file, see the
-# following page: https://dart.dev/tools/pub/pubspec
-
-# The following section is specific to Flutter packages.
 flutter:
 
   # The following line ensures that the Material Icons font is

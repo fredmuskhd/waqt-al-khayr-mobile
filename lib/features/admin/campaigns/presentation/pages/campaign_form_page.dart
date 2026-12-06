@@ -1,12 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../../../../core/errors/domain_exception.dart';
 import '../../../../../core/location/user_position_provider.dart';
@@ -275,29 +271,44 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
   }
 
   Future<void> _pickCover() async {
-    try {
-      final file = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1600,
-        imageQuality: 85,
-      );
-      if (file == null) return;
-      // Copie dans le dossier de l'application : le fichier de la galerie
-      // peut disparaître (cache temporaire).
-      final docs = await getApplicationDocumentsDirectory();
-      final folder = Directory('${docs.path}/campaign_covers');
-      await folder.create(recursive: true);
-      final ext = file.name.contains('.') ? file.name.split('.').last : 'jpg';
-      final path = '${folder.path}/${newId()}.$ext';
-      await file.saveTo(path);
-      if (mounted) setState(() => _coverImage = path);
-    } catch (e) {
-      if (mounted) {
-        showSnack(context, 'Impossible de charger l\'image : $e', error: true);
-      }
+    final controller = TextEditingController(text: _coverImage ?? '');
+    final url = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Image de couverture'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            labelText: 'Lien de l\'image (https://...)',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(100, 46)),
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Valider'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (url == null || !mounted) return;
+    if (url.isEmpty) {
+      setState(() => _coverImage = null);
+      return;
     }
+    if (!url.startsWith('https://')) {
+      showSnack(context, 'Le lien doit commencer par https://', error: true);
+      return;
+    }
+    setState(() => _coverImage = url);
   }
-
   Future<DateTime?> _pickDateTime(DateTime? initial, TimeOfDay defaultTime) async {
     final now = DateTime.now();
     final date = await showDatePicker(
@@ -401,12 +412,18 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
               child: Row(
                 children: [
                   FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(100, 46),
+                    ),
                     onPressed: details.onStepContinue,
                     child: const Text('Suivant'),
                   ),
                   const SizedBox(width: 8),
                   if (details.stepIndex > 0)
                     TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(80, 46),
+                      ),
                       onPressed: details.onStepCancel,
                       child: const Text('Retour'),
                     ),
@@ -727,6 +744,9 @@ class _InfoStep extends StatelessWidget {
                     ),
                   const SizedBox(width: 6),
                   FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(110, 40),
+                    ),
                     onPressed: onPickCover,
                     icon: const Icon(CupertinoIcons.photo),
                     label: Text(coverImage == null ? 'Choisir' : 'Changer'),

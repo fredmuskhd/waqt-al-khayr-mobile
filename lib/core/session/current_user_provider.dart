@@ -43,7 +43,11 @@ final currentUserProvider = Provider<SessionUser>((ref) {
   final name =
       (data?['fullName'] ?? data?['name'] ?? user.displayName ?? user.email ?? '')
           as String;
-  final isAdmin = data?['role'] == 'admin' || data?['isAdmin'] == true;
+  final rolesField = data?['roles'];
+  final isAdmin =
+      (rolesField is List && rolesField.contains('admin')) ||
+      data?['role'] == 'admin' ||
+      data?['isAdmin'] == true;
 
   return SessionUser(id: user.uid, fullName: name, isAdmin: isAdmin);
 });

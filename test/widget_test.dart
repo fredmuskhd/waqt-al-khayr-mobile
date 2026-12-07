@@ -40,6 +40,19 @@ void main() {
     expect(profile.displayName, 'Amina Noor');
   });
 
+  test('profile parses and serializes an optional cover photo URL', () {
+    final profile = UserProfile.fromMap('user-1', {
+      'displayName': 'Amina Noor',
+      'email': 'amina@example.com',
+      'phoneNumber': '+212600000000',
+      'roles': ['donor'],
+      'coverPhotoUrl': 'https://example.com/cover.jpg',
+    });
+
+    expect(profile.coverPhotoUrl, 'https://example.com/cover.jpg');
+    expect(profile.toMap()['coverPhotoUrl'], 'https://example.com/cover.jpg');
+  });
+
   test('profile rejects unknown role values instead of granting access', () {
     expect(
       () => UserProfile.fromMap('user-1', {

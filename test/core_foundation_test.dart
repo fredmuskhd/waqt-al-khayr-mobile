@@ -1,8 +1,9 @@
-﻿import 'dart:math';
+import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:waqt_al_khayr_mobile/app/route_access.dart';
+import 'package:waqt_al_khayr_mobile/app/routes.dart';
 import 'package:waqt_al_khayr_mobile/core/database/app_database.dart';
 import 'package:waqt_al_khayr_mobile/core/database/backup_service.dart';
 import 'package:waqt_al_khayr_mobile/features/auth/domain/user_profile.dart';
@@ -60,6 +61,40 @@ void main() {
       );
       expect(
         canAccess('/inconnu', {UserRole.donor}, hasAdminClaim: false),
+        isFalse,
+      );
+    });
+
+    test('modules personnels accessibles aux utilisateurs et réservés aux admins', () {
+      for (final path in [
+        AppRoutes.map,
+        AppRoutes.posts,
+        AppRoutes.notifications,
+        AppRoutes.profile,
+        AppRoutes.favorites,
+        AppRoutes.passport,
+        AppRoutes.userPreferences,
+      ]) {
+        expect(
+          canAccess(path, {UserRole.donor}, hasAdminClaim: false),
+          isTrue,
+          reason: '$path doit être accessible à un donateur',
+        );
+      }
+      expect(
+        canAccess(
+          AppRoutes.adminNotifications,
+          {UserRole.donor},
+          hasAdminClaim: true,
+        ),
+        isFalse,
+      );
+      expect(
+        canAccess(
+          AppRoutes.adminNotifications,
+          {UserRole.admin},
+          hasAdminClaim: false,
+        ),
         isFalse,
       );
     });

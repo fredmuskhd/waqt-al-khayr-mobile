@@ -17,6 +17,56 @@ service cloud.firestore {
         && roles.hasOnly(['donor', 'volunteer']);
     }
 
+    function isCommitmentStatus(status) {
+      return status in [
+        'pending',
+        'confirmed',
+        'waitlisted',
+        'completed',
+        'cancelled',
+        'rejected',
+        'no_show'
+      ];
+    }
+
+    function commitmentPath(commitmentId) {
+      return /databases/$(database)/documents/commitments/$(commitmentId);
+    }
+
+    function slotPath(slotId) {
+      return /databases/$(database)/documents/volunteer_slots/$(slotId);
+    }
+
+    function needPath(needId) {
+      return /databases/$(database)/documents/needs/$(needId);
+    }
+
+    function pledgeBalancePath(needId) {
+      return /databases/$(database)/documents/need_pledge_balances/$(needId);
+    }
+
+    function needBaseQuantity(needId) {
+      let need = get(needPath(needId)).data;
+      let remaining = need.get('remainingQuantity', null);
+      let available = need.get('availableQuantity', null);
+      let target = need.get('targetQuantity', null);
+      let received = need.get('receivedQuantity', null);
+      return remaining is number
+        ? remaining
+        : available is number
+          ? available
+          : target is number
+            && (received == null || received is number)
+            ? target - (received is number ? received : 0)
+            : -1;
+    }
+
+    function hasUserRole(role) {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid))
+          .data.roles.hasAny([role]);
+    }
+
     match /users/{uid} {
       allow create: if signedIn()
         && request.auth.uid == uid
@@ -25,7 +75,8 @@ service cloud.firestore {
           'email',
           'phoneNumber',
           'roles',
-          'photoUrl'
+          'photoUrl',
+          'coverPhotoUrl'
         ])
         && request.resource.data.displayName is string
         && request.resource.data.email == request.auth.token.email
@@ -38,7 +89,12 @@ service cloud.firestore {
       allow update: if signedIn()
         && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['displayName', 'phoneNumber', 'photoUrl'])
+          .hasOnly([
+            'displayName',
+            'phoneNumber',
+            'photoUrl',
+            'coverPhotoUrl'
+          ])
         && request.resource.data.displayName is string
         && request.resource.data.phoneNumber is string;
 
@@ -47,6 +103,633 @@ service cloud.firestore {
 
     match /app_settings/{document} {
       allow read, write: if isPlatformAdmin();
+    }
+
+    match /campaigns/{campaignId} {
+      allow read: if true;
+      allow write: if isPlatformAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isPlatformAdmin();
+    }
+
+    match /needs/{needId} {
+      allow read: if true;
+      allow write: if isPlatformAdmin();
+    }
+
+    match /need_transactions/{transactionId} {
+      allow read, write: if isPlatformAdmin();
+    }
+
+    match /beneficiaries/{beneficiaryId} {
+      allow read: if isPlatformAdmin();
+      allow create: if isPlatformAdmin()
+        && request.resource.data.keys().hasOnly([
+          'name',
+          'kind',
+          'householdSize',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.kind in ['person', 'family']
+        && request.resource.data.householdSize is int
+        && request.resource.data.householdSize >= 1
+        && request.resource.data.householdSize <= 50
+        && request.resource.data.isActive is bool
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && (
+          request.resource.data.kind == 'family'
+          || request.resource.data.householdSize == 1
+        );
+      allow update: if isPlatformAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'name',
+            'kind',
+            'householdSize',
+            'isActive',
+            'updatedAt'
+          ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.kind in ['person', 'family']
+        && request.resource.data.householdSize is int
+        && request.resource.data.householdSize >= 1
+        && request.resource.data.householdSize <= 50
+        && request.resource.data.isActive is bool
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && (
+          request.resource.data.kind == 'family'
+          || request.resource.data.householdSize == 1
+        );
+      allow delete: if false;
+    }
+
+    match /favorites/{favoriteId} {
+      allow read: if signedIn()
+        && resource.data.userId == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'userId',
+          'campaignId',
+          'createdAt'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.campaignId is string
+        && favoriteId == request.auth.uid + '_' + request.resource.data.campaignId;
+      allow update: if false;
+      allow delete: if signedIn()
+        && resource.data.userId == request.auth.uid;
+      allow read, delete: if isPlatformAdmin();
+    }
+
+    match /commitments/{commitmentId} {
+      allow read: if isPlatformAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.userName is string
+        && request.resource.data.campaignId is string
+        && request.resource.data.campaignTitle is string
+        && request.resource.data.createdAt is timestamp
+        && isCommitmentStatus(request.resource.data.status)
+        && (
+          (request.resource.data.type == 'donation'
+            && hasUserRole('donor')
+            && request.resource.data.status == 'pending'
+            && request.resource.data.needId is string
+            && request.resource.data.needTitle is string
+            && request.resource.data.quantity is number
+            && request.resource.data.quantity > 0
+            && request.resource.data.unit is string
+            && get(needPath(request.resource.data.needId))
+              .data.campaignId == request.resource.data.campaignId
+            && get(needPath(request.resource.data.needId)).data.isOpen == true
+            && get(/databases/$(database)/documents/campaigns/$(request.resource.data.campaignId))
+              .data.isPublished == true
+            && getAfter(pledgeBalancePath(request.resource.data.needId))
+              .data.lastCommitmentId == commitmentId
+            && getAfter(pledgeBalancePath(request.resource.data.needId))
+              .data.reservedQuantity >= request.resource.data.quantity
+            && request.resource.data.keys().hasOnly([
+              'userId', 'userName', 'type', 'status', 'campaignId',
+              'campaignTitle', 'createdAt', 'needId', 'needTitle',
+              'quantity', 'unit'
+            ]))
+          || (request.resource.data.type == 'volunteer'
+            && hasUserRole('volunteer')
+            && request.resource.data.slotId is string
+            && request.resource.data.slotTitle is string
+            && request.resource.data.slotStartsAt is timestamp
+            && request.resource.data.slotEndsAt is timestamp
+            && request.resource.data.slotEndsAt > request.resource.data.slotStartsAt
+            && request.resource.data.requiredSkills is list
+            && request.resource.data.keys().hasOnly([
+              'userId', 'userName', 'type', 'status', 'campaignId',
+              'campaignTitle', 'createdAt', 'slotId', 'slotTitle',
+              'slotStartsAt', 'slotEndsAt', 'locationName', 'requiredSkills'
+            ])
+            && (
+              (request.resource.data.status == 'confirmed'
+                && getAfter(slotPath(request.resource.data.slotId))
+                  .data.lastCommitmentId == commitmentId
+                && getAfter(slotPath(request.resource.data.slotId))
+                  .data.title == request.resource.data.slotTitle
+                && getAfter(slotPath(request.resource.data.slotId))
+                  .data.campaignId == request.resource.data.campaignId)
+              || (request.resource.data.status == 'waitlisted'
+                && getAfter(slotPath(request.resource.data.slotId))
+                  .data.waitlistCommitmentIds.hasAny([commitmentId])
+                && getAfter(slotPath(request.resource.data.slotId))
+                  .data.title == request.resource.data.slotTitle
+                && getAfter(slotPath(request.resource.data.slotId))
+                  .data.campaignId == request.resource.data.campaignId)
+            ))
+        );
+
+      allow update: if (
+        isPlatformAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'updatedAt'])
+        && isCommitmentStatus(request.resource.data.status)
+      ) || (
+        signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'updatedAt'])
+        && request.resource.data.updatedAt is timestamp
+        && (
+          (
+            request.resource.data.status == 'cancelled'
+            && resource.data.userId == request.auth.uid
+            && resource.data.status in ['pending', 'confirmed', 'waitlisted']
+          )
+          || (
+            request.resource.data.status == 'confirmed'
+            && resource.data.status == 'waitlisted'
+            && resource.data.slotId is string
+            && getAfter(slotPath(resource.data.slotId))
+              .data.lastCommitmentId == commitmentId
+          )
+        )
+      );
+
+      allow delete: if isPlatformAdmin();
+    }
+
+    match /volunteer_slots/{slotId} {
+      allow read: if isPlatformAdmin()
+        || (signedIn() && resource.data.isOpen == true);
+      allow create: if isPlatformAdmin()
+        && request.resource.data.capacity is int
+        && request.resource.data.capacity > 0
+        && request.resource.data.reservedCount == 0
+        && request.resource.data.isOpen == true;
+      allow update: if isPlatformAdmin()
+        || (
+          signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly([
+              'reservedCount',
+              'waitlistCommitmentIds',
+              'lastCommitmentId',
+              'lastCancelledCommitmentId',
+              'updatedAt'
+            ])
+          && request.resource.data.capacity == resource.data.capacity
+          && request.resource.data.isOpen == resource.data.isOpen
+          && request.resource.data.reservedCount >= 0
+          && request.resource.data.reservedCount <= resource.data.capacity
+          && request.resource.data.updatedAt is timestamp
+          && (
+            (
+              request.resource.data.reservedCount == resource.data.reservedCount + 1
+              && request.resource.data.lastCommitmentId is string
+              && getAfter(commitmentPath(
+                request.resource.data.lastCommitmentId
+              )).data.userId == request.auth.uid
+              && getAfter(commitmentPath(
+                request.resource.data.lastCommitmentId
+              )).data.slotId == slotId
+              && getAfter(commitmentPath(
+                request.resource.data.lastCommitmentId
+              )).data.status == 'confirmed'
+            )
+            || (
+              request.resource.data.reservedCount == resource.data.reservedCount
+              && request.resource.data.waitlistCommitmentIds
+                != resource.data.waitlistCommitmentIds
+              && request.resource.data.lastCommitmentId is string
+              && getAfter(commitmentPath(
+                request.resource.data.lastCommitmentId
+              )).data.userId == request.auth.uid
+              && getAfter(commitmentPath(
+                request.resource.data.lastCommitmentId
+              )).data.slotId == slotId
+              && getAfter(commitmentPath(
+                request.resource.data.lastCommitmentId
+              )).data.status == 'waitlisted'
+              && request.resource.data.waitlistCommitmentIds.hasAny([
+                request.resource.data.lastCommitmentId
+              ])
+            )
+            || (
+              request.resource.data.reservedCount == resource.data.reservedCount - 1
+              && request.resource.data.lastCancelledCommitmentId is string
+              && getAfter(commitmentPath(
+                request.resource.data.lastCancelledCommitmentId
+              )).data.userId == request.auth.uid
+              && getAfter(commitmentPath(
+                request.resource.data.lastCancelledCommitmentId
+              )).data.slotId == slotId
+              && getAfter(commitmentPath(
+                request.resource.data.lastCancelledCommitmentId
+              )).data.status == 'cancelled'
+            )
+            || (
+              request.resource.data.reservedCount == resource.data.reservedCount
+              && request.resource.data.lastCancelledCommitmentId is string
+              && getAfter(commitmentPath(
+                request.resource.data.lastCancelledCommitmentId
+              )).data.userId == request.auth.uid
+              && getAfter(commitmentPath(
+                request.resource.data.lastCancelledCommitmentId
+              )).data.slotId == slotId
+              && getAfter(commitmentPath(
+                request.resource.data.lastCancelledCommitmentId
+              )).data.status == 'cancelled'
+              && request.resource.data.lastCommitmentId is string
+              && getAfter(commitmentPath(
+                request.resource.data.lastCommitmentId
+              )).data.slotId == slotId
+              && resource.data.waitlistCommitmentIds.hasAny([
+                request.resource.data.lastCommitmentId
+              ])
+              && getAfter(commitmentPath(
+                request.resource.data.lastCommitmentId
+              )).data.status == 'confirmed'
+              && !request.resource.data.waitlistCommitmentIds.hasAny([
+                request.resource.data.lastCommitmentId
+              ])
+            )
+            || (
+              request.resource.data.reservedCount == resource.data.reservedCount
+              && request.resource.data.lastCancelledCommitmentId is string
+              && getAfter(commitmentPath(
+                request.resource.data.lastCancelledCommitmentId
+              )).data.userId == request.auth.uid
+              && getAfter(commitmentPath(
+                request.resource.data.lastCancelledCommitmentId
+              )).data.slotId == slotId
+              && getAfter(commitmentPath(
+                request.resource.data.lastCancelledCommitmentId
+              )).data.status == 'cancelled'
+              && resource.data.waitlistCommitmentIds.hasAny([
+                request.resource.data.lastCancelledCommitmentId
+              ])
+              && !request.resource.data.waitlistCommitmentIds.hasAny([
+                request.resource.data.lastCancelledCommitmentId
+              ])
+            )
+          )
+        );
+      allow delete: if isPlatformAdmin();
+    }
+
+    match /need_pledge_balances/{needId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && hasUserRole('donor')
+        && request.resource.data.keys().hasOnly([
+          'needId', 'reservedQuantity', 'lastCommitmentId', 'updatedAt'
+        ])
+        && request.resource.data.needId == needId
+        && request.resource.data.reservedQuantity is number
+        && request.resource.data.reservedQuantity > 0
+        && request.resource.data.reservedQuantity
+          <= needBaseQuantity(needId)
+        && request.resource.data.lastCommitmentId is string
+        && request.resource.data.updatedAt is timestamp
+        && getAfter(commitmentPath(
+          request.resource.data.lastCommitmentId
+        )).data.userId == request.auth.uid
+        && getAfter(commitmentPath(
+          request.resource.data.lastCommitmentId
+        )).data.type == 'donation'
+        && getAfter(commitmentPath(
+          request.resource.data.lastCommitmentId
+        )).data.needId == needId
+        && getAfter(commitmentPath(
+          request.resource.data.lastCommitmentId
+        )).data.quantity == request.resource.data.reservedQuantity
+        && getAfter(commitmentPath(
+          request.resource.data.lastCommitmentId
+        )).data.status == 'pending';
+
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'needId', 'reservedQuantity', 'lastCommitmentId', 'updatedAt'
+          ])
+        && request.resource.data.needId == needId
+        && request.resource.data.reservedQuantity is number
+        && request.resource.data.reservedQuantity >= 0
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.lastCommitmentId is string
+        && (
+          (
+            signedIn()
+            && hasUserRole('donor')
+            && request.resource.data.reservedQuantity
+              == resource.data.reservedQuantity
+                + getAfter(commitmentPath(
+                  request.resource.data.lastCommitmentId
+                )).data.quantity
+            && request.resource.data.reservedQuantity
+              <= needBaseQuantity(needId)
+            && getAfter(commitmentPath(
+              request.resource.data.lastCommitmentId
+            )).data.userId == request.auth.uid
+            && getAfter(commitmentPath(
+              request.resource.data.lastCommitmentId
+            )).data.type == 'donation'
+            && getAfter(commitmentPath(
+              request.resource.data.lastCommitmentId
+            )).data.needId == needId
+            && getAfter(commitmentPath(
+              request.resource.data.lastCommitmentId
+            )).data.status == 'pending'
+          )
+          || (
+            signedIn()
+            && request.resource.data.reservedQuantity
+              == resource.data.reservedQuantity
+                - getAfter(commitmentPath(
+                  request.resource.data.lastCommitmentId
+                )).data.quantity
+            && getAfter(commitmentPath(
+              request.resource.data.lastCommitmentId
+            )).data.type == 'donation'
+            && getAfter(commitmentPath(
+              request.resource.data.lastCommitmentId
+            )).data.needId == needId
+            && getAfter(commitmentPath(
+              request.resource.data.lastCommitmentId
+            )).data.status in ['cancelled', 'rejected', 'completed']
+            && (
+              isPlatformAdmin()
+              || getAfter(commitmentPath(
+                request.resource.data.lastCommitmentId
+              )).data.userId == request.auth.uid
+            )
+          )
+        );
+
+      allow delete: if isPlatformAdmin();
+    }
+
+    match /attendance/{commitmentId} {
+      allow read: if isPlatformAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.commitmentId == commitmentId
+        && request.resource.data.status == 'expected'
+        && request.resource.data.qrToken is string
+        && request.resource.data.qrToken.size() == 64
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.keys().hasOnly([
+          'commitmentId', 'userId', 'status', 'qrToken', 'createdAt'
+        ])
+        && getAfter(commitmentPath(commitmentId)).data.userId == request.auth.uid
+        && getAfter(commitmentPath(commitmentId)).data.type == 'volunteer'
+        && getAfter(commitmentPath(commitmentId)).data.status == 'confirmed';
+      allow update: if (
+        isPlatformAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'status', 'checkInAt', 'checkOutAt', 'volunteerHours'
+          ])
+      ) || (
+        signedIn()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status == 'expected'
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status'])
+        && getAfter(commitmentPath(commitmentId)).data.userId == request.auth.uid
+        && getAfter(commitmentPath(commitmentId)).data.status == 'cancelled'
+      );
+      allow delete: if isPlatformAdmin();
+    }
+
+    match /locations/{locationId} {
+      allow read: if signedIn();
+      allow create, update: if isPlatformAdmin()
+        && request.resource.data.keys().hasOnly([
+          'name',
+          'address',
+          'latitude',
+          'longitude',
+          'type',
+          'description',
+          'phoneNumber',
+          'openingHours',
+          'isActive',
+          'campaignIds',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.address is string
+        && request.resource.data.latitude is number
+        && request.resource.data.latitude >= -90
+        && request.resource.data.latitude <= 90
+        && request.resource.data.longitude is number
+        && request.resource.data.longitude >= -180
+        && request.resource.data.longitude <= 180
+        && request.resource.data.type in [
+          'collection',
+          'distribution',
+          'association'
+        ]
+        && request.resource.data.openingHours is map
+        && request.resource.data.isActive is bool
+        && request.resource.data.campaignIds is list;
+      allow delete: if isPlatformAdmin();
+    }
+
+    match /campaign_locations/{relationId} {
+      allow read: if signedIn();
+      allow create: if isPlatformAdmin()
+        && request.resource.data.keys().hasOnly([
+          'campaignId',
+          'locationId',
+          'createdAt'
+        ])
+        && request.resource.data.campaignId is string
+        && request.resource.data.locationId is string;
+      allow update: if isPlatformAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['campaignId', 'locationId']);
+      allow delete: if isPlatformAdmin();
+    }
+
+    match /posts/{postId} {
+      allow read: if signedIn()
+        && (isPlatformAdmin() || resource.data.isPublished == true);
+      allow create: if isPlatformAdmin()
+        && request.resource.data.keys().hasOnly([
+          'title',
+          'body',
+          'category',
+          'isPublished',
+          'imageUrl',
+          'campaignId',
+          'authorId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.body is string
+        && request.resource.data.category is string
+        && request.resource.data.isPublished is bool
+        && request.resource.data.authorId == request.auth.uid;
+      allow update: if isPlatformAdmin()
+        && request.resource.data.keys().hasOnly([
+          'title',
+          'body',
+          'category',
+          'isPublished',
+          'imageUrl',
+          'campaignId',
+          'authorId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.body is string
+        && request.resource.data.category is string
+        && request.resource.data.isPublished is bool;
+      allow delete: if isPlatformAdmin();
+    }
+
+    match /post_media/{mediaId} {
+      function canReadParentPost() {
+        return exists(
+          /databases/$(database)/documents/posts/$(resource.data.postId)
+        )
+        && (
+          isPlatformAdmin()
+          || get(
+            /databases/$(database)/documents/posts/$(resource.data.postId)
+          ).data.isPublished == true
+        );
+      }
+
+      allow read: if signedIn() && canReadParentPost();
+      allow create: if isPlatformAdmin()
+        && request.resource.data.keys().hasOnly([
+          'postId',
+          'url',
+          'caption',
+          'storagePath',
+          'createdAt'
+        ])
+        && request.resource.data.postId is string
+        && request.resource.data.url is string
+        && request.resource.data.storagePath is string;
+      allow update, delete: if isPlatformAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'userId',
+          'title',
+          'body',
+          'category',
+          'route',
+          'referenceId',
+          'isRead',
+          'createdAt',
+          'scheduledFor'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.body is string
+        && request.resource.data.category in [
+          'engagement',
+          'campaign',
+          'news',
+          'reminder'
+        ]
+        && request.resource.data.isRead == false;
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['isRead', 'readAt'])
+        && request.resource.data.isRead == true;
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    match /notification_preferences/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'engagement',
+          'campaign',
+          'news',
+          'reminder',
+          'updatedAt'
+        ])
+        && request.resource.data.engagement is bool
+        && request.resource.data.campaign is bool
+        && request.resource.data.news is bool
+        && request.resource.data.reminder is bool;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /user_preferences/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'missionReminderHoursBefore',
+          'campaignReminderHoursBefore',
+          'updatedAt'
+        ])
+        && request.resource.data.missionReminderHoursBefore in [
+          1, 6, 12, 24, 48
+        ]
+        && request.resource.data.campaignReminderHoursBefore in [
+          1, 6, 12, 24, 48
+        ];
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /badges/{badgeId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isPlatformAdmin();
+    }
+
+    match /user_badges/{userBadgeId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create, update, delete: if isPlatformAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

@@ -24,6 +24,7 @@ class UserProfile {
     required this.phoneNumber,
     required this.roles,
     this.photoUrl,
+    this.coverPhotoUrl,
   });
 
   final String uid;
@@ -32,6 +33,7 @@ class UserProfile {
   final String phoneNumber;
   final Set<UserRole> roles;
   final String? photoUrl;
+  final String? coverPhotoUrl;
 
   factory UserProfile.fromMap(String uid, Map<String, dynamic> data) {
     final rawRoles = data['roles'];
@@ -72,6 +74,7 @@ class UserProfile {
       phoneNumber: phoneNumber,
       roles: roles,
       photoUrl: data['photoUrl'] as String?,
+      coverPhotoUrl: data['coverPhotoUrl'] as String?,
     );
   }
 
@@ -81,5 +84,6 @@ class UserProfile {
     'phoneNumber': phoneNumber,
     'roles': roles.map((role) => role.value).toList(),
     if (photoUrl != null) 'photoUrl': photoUrl,
+    if (coverPhotoUrl != null) 'coverPhotoUrl': coverPhotoUrl,
   };
 }

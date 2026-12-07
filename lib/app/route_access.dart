@@ -21,6 +21,14 @@ const _userRoots = {
   AppRoutes.map,
   AppRoutes.actions,
   AppRoutes.profile,
+  AppRoutes.volunteerMissions,
+  AppRoutes.commitments,
+  AppRoutes.attendanceQr,
+  AppRoutes.posts,
+  AppRoutes.notifications,
+  AppRoutes.favorites,
+  AppRoutes.passport,
+  AppRoutes.userPreferences,
 };
 
 bool _isUnder(String path, String root) =>

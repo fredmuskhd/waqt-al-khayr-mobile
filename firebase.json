@@ -1,6 +1,38 @@
 {
   "firestore": {
-    "rules": "firestore.rules"
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
   },
-  "flutter": {"platforms":{"android":{"default":{"projectId":"waqt-al-khayr","appId":"1:111123276995:android:4391dde26efc9b03b5ee76","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"waqt-al-khayr","configurations":{"android":"1:111123276995:android:4391dde26efc9b03b5ee76","ios":"1:111123276995:ios:22770fcf53b0c1e5b5ee76","macos":"1:111123276995:ios:22770fcf53b0c1e5b5ee76","web":"1:111123276995:web:4dbad7dc460908d7b5ee76","windows":"1:111123276995:web:28694741dbcbdb40b5ee76"}}}}}
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default"
+    }
+  ],
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "waqt-al-khayr",
+          "appId": "1:111123276995:android:4391dde26efc9b03b5ee76",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "waqt-al-khayr",
+          "configurations": {
+            "android": "1:111123276995:android:4391dde26efc9b03b5ee76",
+            "ios": "1:111123276995:ios:22770fcf53b0c1e5b5ee76",
+            "macos": "1:111123276995:ios:22770fcf53b0c1e5b5ee76",
+            "web": "1:111123276995:web:4dbad7dc460908d7b5ee76",
+            "windows": "1:111123276995:web:28694741dbcbdb40b5ee76"
+          }
+        }
+      }
+    }
+  }
 }

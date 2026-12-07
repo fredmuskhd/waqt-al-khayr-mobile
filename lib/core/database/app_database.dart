@@ -11,6 +11,7 @@ abstract final class FirestoreCollections {
   static const campaigns = 'campaigns';
   static const needs = 'needs';
   static const needTransactions = 'need_transactions';
+  static const needPledgeBalances = 'need_pledge_balances';
   static const commitments = 'commitments';
   static const volunteerSlots = 'volunteer_slots';
   static const waitlist = 'waitlist';
@@ -20,6 +21,7 @@ abstract final class FirestoreCollections {
   static const posts = 'posts';
   static const postMedia = 'post_media';
   static const notifications = 'notifications';
+  static const notificationPreferences = 'notification_preferences';
   static const favorites = 'favorites';
   static const badges = 'badges';
   static const userBadges = 'user_badges';

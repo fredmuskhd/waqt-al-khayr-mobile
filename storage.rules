@@ -1,0 +1,42 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isPlatformAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    function isImageUnderLimit() {
+      return request.resource != null
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    match /posts/{postId}/{imageId} {
+      allow read: if signedIn()
+        && (
+          isPlatformAdmin()
+          || firestore.get(
+            /databases/(default)/documents/posts/$(postId)
+          ).data.isPublished == true
+        );
+      allow create, update: if isPlatformAdmin() && isImageUnderLimit();
+      allow delete: if isPlatformAdmin();
+    }
+
+    match /users/{uid}/{fileName} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && fileName.matches('profile\\.[a-zA-Z0-9]+')
+        && isImageUnderLimit();
+      allow delete: if signedIn()
+        && request.auth.uid == uid
+        && fileName.matches('profile\\.[a-zA-Z0-9]+');
+    }
+  }
+}

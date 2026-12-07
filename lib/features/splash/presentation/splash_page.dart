@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -9,6 +8,7 @@ class SplashPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF2EADD),
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -20,18 +20,11 @@ class SplashPage extends StatelessWidget {
               builder: (context, scale, child) {
                 return Transform.scale(scale: scale, child: child);
               },
-              child: Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  color: AppColors.forest,
-                  borderRadius: BorderRadius.circular(26),
-                ),
-                child: const Icon(
-                  CupertinoIcons.heart_fill,
-                  color: Colors.white,
-                  size: 34,
-                ),
+              child: Image.asset(
+                'assets/images/logo_symbol.png',
+                width: 190,
+                height: 190,
+                fit: BoxFit.contain,
               ),
             ),
             const SizedBox(height: 18),

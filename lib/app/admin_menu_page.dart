@@ -17,7 +17,18 @@ class AdminMenuPage extends StatelessWidget {
     (CupertinoIcons.cube_box, 'Besoins et collectes', AppRoutes.adminNeeds),
     (CupertinoIcons.person_2, 'Engagements', AppRoutes.adminEngagements),
     (CupertinoIcons.map, 'Carte et points de collecte', AppRoutes.adminLocations),
+    (CupertinoIcons.location, 'Carte interactive', AppRoutes.adminMap),
     (CupertinoIcons.news, 'Actualités', AppRoutes.adminPosts),
+    (
+      CupertinoIcons.bell,
+      'Notifications',
+      AppRoutes.adminNotifications,
+    ),
+    (
+      CupertinoIcons.person_crop_circle,
+      'Mon profil',
+      AppRoutes.adminProfile,
+    ),
     (CupertinoIcons.person_crop_circle, 'Gestion des utilisateurs', AppRoutes.adminUsers),
     (CupertinoIcons.chart_bar, 'Rapports', AppRoutes.adminReports),
     (CupertinoIcons.gear, 'Paramètres', AppRoutes.adminSettings),

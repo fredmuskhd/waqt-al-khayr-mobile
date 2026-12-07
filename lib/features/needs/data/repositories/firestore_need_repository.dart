@@ -113,6 +113,8 @@ class FirestoreNeedTransactionRepository implements NeedTransactionRepository {
       _db.collection('campaigns');
   CollectionReference<Map<String, dynamic>> get _transactions =>
       _db.collection('need_transactions');
+  CollectionReference<Map<String, dynamic>> get _beneficiaries =>
+      _db.collection('beneficiaries');
 
   /// Nom de l'auteur, copié dans le mouvement pour l'historique.
   /// Lit le nom dans users/{uid} (fullName, displayName ou name).
@@ -134,10 +136,26 @@ class FirestoreNeedTransactionRepository implements NeedTransactionRepository {
     required TransactionType type,
     required double quantity,
     String? note,
+    String? beneficiaryId,
   }) async {
+    if (type == TransactionType.distributed &&
+        (beneficiaryId == null || beneficiaryId.isEmpty)) {
+      throw const StockRuleException(
+        'Sélectionnez un bénéficiaire pour enregistrer une distribution.',
+      );
+    }
+    if (type != TransactionType.distributed && beneficiaryId != null) {
+      throw const StockRuleException(
+        'Un bénéficiaire ne peut être associé qu’à une distribution.',
+      );
+    }
+
     final userName = await _readUserName(userId);
     final needRef = _needs.doc(needId);
     final txRef = _transactions.doc(newId());
+    final beneficiaryRef = beneficiaryId == null
+        ? null
+        : _beneficiaries.doc(beneficiaryId);
 
     // Transaction Firestore (équivalent de la transaction SQLite) : si une
     // étape échoue, rien n'est enregistré. Si deux mouvements arrivent en
@@ -164,6 +182,20 @@ class FirestoreNeedTransactionRepository implements NeedTransactionRepository {
           'Mouvements impossibles pour une campagne '
           '${status.label.toLowerCase()}.',
         );
+      }
+
+      String? beneficiaryName;
+      if (beneficiaryRef != null) {
+        final beneficiarySnapshot = await tx.get(beneficiaryRef);
+        final beneficiaryData = beneficiarySnapshot.data();
+        if (!beneficiarySnapshot.exists ||
+            beneficiaryData?['isActive'] != true ||
+            beneficiaryData?['name'] is! String) {
+          throw const StockRuleException(
+            'Le bénéficiaire choisi est introuvable ou archivé.',
+          );
+        }
+        beneficiaryName = beneficiaryData!['name'] as String;
       }
 
       final cleanNote = note?.trim();
@@ -203,6 +235,8 @@ class FirestoreNeedTransactionRepository implements NeedTransactionRepository {
         needName: need.name,
         unit: need.unit,
         userName: userName,
+        beneficiaryId: beneficiaryId,
+        beneficiaryName: beneficiaryName,
       );
 
       tx.set(

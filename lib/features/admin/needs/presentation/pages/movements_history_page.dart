@@ -169,6 +169,7 @@ class _MovementTile extends StatelessWidget {
     final details = <String>[
       m.type.label,
       'par ${m.userName ?? 'administrateur inconnu'}',
+      if (m.beneficiaryName != null) 'bénéficiaire : ${m.beneficiaryName}',
       Fmt.dateTime(m.createdAt),
     ].join(' · ');
 

@@ -67,6 +67,10 @@ class ProfilePage extends ConsumerWidget {
               child: Text('Aucun profil n’est associé à ce compte.'),
             );
           }
+          final coverPhotoUrl = profile.coverPhotoUrl;
+          final coverPhotoImage = coverPhotoUrl == null || coverPhotoUrl.isEmpty
+              ? null
+              : NetworkImage(coverPhotoUrl);
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
@@ -78,6 +82,60 @@ class ProfilePage extends ConsumerWidget {
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Column(
                         children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE9F5EF),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.xs,
+                              ),
+                              leading: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: SizedBox(
+                                  width: 56,
+                                  height: 56,
+                                  child: coverPhotoImage == null
+                                      ? const ColoredBox(
+                                          color: Color(0xFFD8EDE2),
+                                          child: Icon(
+                                            CupertinoIcons.photo_on_rectangle,
+                                            color: AppColors.forest,
+                                          ),
+                                        )
+                                      : Image(
+                                          image: coverPhotoImage,
+                                          fit: BoxFit.cover,
+                                          errorBuilder:
+                                              (context, error, stackTrace) =>
+                                                  const ColoredBox(
+                                                    color: Color(0xFFD8EDE2),
+                                                    child: Icon(
+                                                      CupertinoIcons
+                                                          .photo_on_rectangle,
+                                                      color: AppColors.forest,
+                                                    ),
+                                                  ),
+                                        ),
+                                ),
+                              ),
+                              title: const Text('Photo de couverture'),
+                              subtitle: Text(
+                                coverPhotoImage == null
+                                    ? 'Ajouter une image'
+                                    : 'Appuyer pour la modifier',
+                              ),
+                              trailing: IconButton.filledTonal(
+                                tooltip: 'Modifier la photo de couverture',
+                                onPressed: () =>
+                                    _changeCoverPhoto(context, ref, userId),
+                                icon: const Icon(CupertinoIcons.camera),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
                           Stack(
                             children: [
                               CircleAvatar(
@@ -369,7 +427,7 @@ class ProfilePage extends ConsumerWidget {
             content: Text(
               error is FirebaseAuthException
                   ? 'Profil impossible à synchroniser : ${error.message}'
-                  : 'Photo impossible à enregistrer : ${error.message}',
+                  : 'Photo impossible à enregistrer (${error.code}) : ${error.message}',
             ),
           ),
         );
@@ -384,9 +442,56 @@ class ProfilePage extends ConsumerWidget {
       }
     } on StateError catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('$error')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$error')));
+      }
+    }
+  }
+
+  Future<void> _changeCoverPhoto(
+    BuildContext context,
+    WidgetRef ref,
+    String userId,
+  ) async {
+    try {
+      final image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 2000,
+      );
+      if (image == null || !context.mounted) return;
+      await ref
+          .read(profileRepositoryProvider)
+          .updateCoverPhoto(userId: userId, image: image);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Photo de couverture mise à jour.')),
+        );
+      }
+    } on FirebaseException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is FirebaseAuthException
+                  ? 'Profil impossible à synchroniser : ${error.message}'
+                  : 'Photo impossible à enregistrer (${error.code}) : ${error.message}',
+            ),
+          ),
+        );
+      }
+    } on PlatformException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Sélection de photo impossible : ${error.message}'),
+          ),
+        );
+      }
+    } on StateError catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$error')));
       }
     }
   }

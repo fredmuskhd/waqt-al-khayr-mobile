@@ -171,6 +171,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
               ['Engagements', '${report.commitmentCount}'],
               ['Quantité reçue', _number(report.receivedQuantity)],
               ['Quantité distribuée', _number(report.distributedQuantity)],
+              ['Besoins satisfaits', '${report.satisfiedNeedCount}'],
               ['Besoins urgents', '${report.urgentNeedCount}'],
             ],
           ),
@@ -186,6 +187,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
               'Statut',
               'Dons',
               'Engagements',
+              'Besoins satisfaits',
               'Reçu',
               'Distribué',
             ],
@@ -196,8 +198,27 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                   campaign.status,
                   '${campaign.donationCount}',
                   '${campaign.commitmentCount}',
+                  '${campaign.satisfiedNeedCount}',
                   _number(campaign.receivedQuantity),
                   _number(campaign.distributedQuantity),
+                ],
+            ],
+          ),
+          pw.SizedBox(height: 20),
+          pw.Text(
+            'Aides attribuées par bénéficiaire',
+            style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
+          ),
+          pw.SizedBox(height: 8),
+          pw.TableHelper.fromTextArray(
+            headers: const ['Bénéficiaire', 'Campagne', 'Besoin', 'Quantité'],
+            data: [
+              for (final aid in report.beneficiaryAid)
+                [
+                  aid.beneficiaryName,
+                  aid.campaignTitle,
+                  aid.needName,
+                  '${_number(aid.quantity)} ${aid.unit}',
                 ],
             ],
           ),
@@ -253,6 +274,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
       ['Engagements', report.commitmentCount].map(cell).join(','),
       ['Quantité reçue', report.receivedQuantity].map(cell).join(','),
       ['Quantité distribuée', report.distributedQuantity].map(cell).join(','),
+      ['Besoins satisfaits', report.satisfiedNeedCount].map(cell).join(','),
       ['Besoins urgents', report.urgentNeedCount].map(cell).join(','),
       '',
       ['Activité', 'Dons', 'Bénévoles'].map(cell).join(','),
@@ -268,6 +290,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         'Statut',
         'Dons',
         'Engagements',
+        'Besoins satisfaits',
         'Reçu',
         'Distribué',
       ].map(cell).join(','),
@@ -277,8 +300,21 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
           campaign.status,
           campaign.donationCount,
           campaign.commitmentCount,
+          campaign.satisfiedNeedCount,
           campaign.receivedQuantity,
           campaign.distributedQuantity,
+        ].map(cell).join(','),
+      '',
+      ['Bénéficiaire', 'Campagne', 'Besoin', 'Quantité', 'Unité']
+          .map(cell)
+          .join(','),
+      for (final aid in report.beneficiaryAid)
+        [
+          aid.beneficiaryName,
+          aid.campaignTitle,
+          aid.needName,
+          aid.quantity,
+          aid.unit,
         ].map(cell).join(','),
     ].join('\r\n');
   }
@@ -372,6 +408,13 @@ class _ReportContent extends StatelessWidget {
                     detail: 'unités déclarées',
                     icon: CupertinoIcons.cube_box_fill,
                     color: const Color(0xFF596EB0),
+                  ),
+                  _Metric(
+                    title: 'Besoins satisfaits',
+                    value: '${summary.satisfiedNeedCount}',
+                    detail: 'objectif de collecte atteint',
+                    icon: CupertinoIcons.checkmark_seal_fill,
+                    color: AppColors.forest,
                   ),
                   _Metric(
                     title: 'Besoins urgents',
@@ -517,7 +560,9 @@ class _ReportContent extends StatelessWidget {
                     ),
                     title: Text(campaign.title),
                     subtitle: Text(
-                      '${campaign.status} · ${campaign.donationCount} dons · ${campaign.commitmentCount} engagements',
+                      '${campaign.status} · ${campaign.donationCount} dons · '
+                      '${campaign.commitmentCount} engagements · '
+                      '${campaign.satisfiedNeedCount} besoins satisfaits',
                     ),
                     trailing: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -528,6 +573,39 @@ class _ReportContent extends StatelessWidget {
                           'Distribué ${_number(campaign.distributedQuantity)}',
                         ),
                       ],
+                    ),
+                  ),
+                ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'Aides attribuées par bénéficiaire',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            if (summary.beneficiaryAid.isEmpty)
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(AppSpacing.md),
+                  child: Text(
+                    'Aucune distribution nominative enregistrée pour cette période.',
+                  ),
+                ),
+              )
+            else
+              for (final aid in summary.beneficiaryAid)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(
+                      CupertinoIcons.person_crop_circle,
+                      color: AppColors.forest,
+                    ),
+                    title: Text(aid.beneficiaryName),
+                    subtitle: Text(
+                      '${aid.needName} · ${aid.campaignTitle}',
+                    ),
+                    trailing: Text(
+                      '${_number(aid.quantity)} ${aid.unit}',
+                      style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ),
                 ),

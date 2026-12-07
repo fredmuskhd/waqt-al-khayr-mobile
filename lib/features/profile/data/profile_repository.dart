@@ -39,6 +39,35 @@ class ProfileRepository {
     required XFile image,
   }) async {
     _requireCurrentUser(userId);
+    final url = await _uploadUserImage(
+      userId: userId,
+      image: image,
+      name: 'profile',
+    );
+    await _firestore.collection('users').doc(userId).update({'photoUrl': url});
+    await _auth.currentUser!.updatePhotoURL(url);
+  }
+
+  Future<void> updateCoverPhoto({
+    required String userId,
+    required XFile image,
+  }) async {
+    _requireCurrentUser(userId);
+    final url = await _uploadUserImage(
+      userId: userId,
+      image: image,
+      name: 'cover',
+    );
+    await _firestore.collection('users').doc(userId).update({
+      'coverPhotoUrl': url,
+    });
+  }
+
+  Future<String> _uploadUserImage({
+    required String userId,
+    required XFile image,
+    required String name,
+  }) async {
     final extension = image.name.split('.').last.toLowerCase();
     final contentType = switch (extension) {
       'png' => 'image/png',
@@ -46,82 +75,41 @@ class ProfileRepository {
       'heic' || 'heif' => 'image/heic',
       _ => 'image/jpeg',
     };
-    final reference = _storage.ref('users/$userId/profile.$extension');
-    final task = await reference.putData(
+    final reference = _storage.ref('users/$userId/$name.$extension');
+    final upload = reference.putData(
       await image.readAsBytes(),
       SettableMetadata(contentType: contentType),
     );
-    final url = await task.ref.getDownloadURL();
-    await _firestore.collection('users').doc(userId).update({'photoUrl': url});
-    await _auth.currentUser!.updatePhotoURL(url);
+    final snapshot = await upload;
+    try {
+      return await snapshot.ref.getDownloadURL();
+    } on FirebaseException catch (error) {
+      throw FirebaseException(
+        plugin: error.plugin,
+        code: error.code,
+        message:
+            'Le fichier a été téléversé, mais son URL est introuvable '
+            '(${reference.name}) : ${error.message}',
+        stackTrace: error.stackTrace,
+      );
+    }
   }
 
   Future<PersonalActivityStats> loadActivity(String userId) async {
     _requireCurrentUser(userId);
-    final queries = await Future.wait([
-      _firestore
-          .collection('donations')
-          .where('userId', isEqualTo: userId)
-          .get(),
-      _firestore
-          .collection('donations')
-          .where('donorId', isEqualTo: userId)
-          .get(),
+    final snapshots = await Future.wait([
       _firestore
           .collection('commitments')
           .where('userId', isEqualTo: userId)
           .get(),
       _firestore
-          .collection('commitments')
-          .where('donorId', isEqualTo: userId)
-          .get(),
-      _firestore
-          .collection('volunteer_slots')
-          .where('userId', isEqualTo: userId)
-          .get(),
-      _firestore
-          .collection('volunteer_slots')
-          .where('volunteerId', isEqualTo: userId)
-          .get(),
-      _firestore
           .collection('attendance')
           .where('userId', isEqualTo: userId)
-          .get(),
-      _firestore
-          .collection('attendance')
-          .where('volunteerId', isEqualTo: userId)
           .get(),
     ]);
-    final donations = _uniqueById([...queries[0].docs, ...queries[1].docs]);
-    final commitments = _uniqueById([...queries[2].docs, ...queries[3].docs]);
-    final donationCommitments = commitments
-        .where((document) => document.data()['type'] == 'donation')
-        .toList(growable: false);
-    final missions = commitments
-        .where((document) => document.data()['type'] == 'volunteer')
-        .toList(growable: false);
-    final attended = _uniqueById([...queries[6].docs, ...queries[7].docs])
-        .where((document) {
-          final status = document.data()['status'];
-          return status == 'checkedIn' || status == 'checkedOut';
-        })
-        .toList(growable: false);
-    final activeCommitments = commitments.where((document) {
-      final status = (document.data()['status'] as String? ?? '').toLowerCase();
-      return !const {
-        'completed',
-        'cancelled',
-        'canceled',
-        'rejected',
-        'fulfilled',
-      }.contains(status);
-    }).length;
-    return PersonalActivityStats(
-      donationCount: donations.length + donationCommitments.length,
-      commitmentCount: commitments.length,
-      activeCommitmentCount: activeCommitments,
-      missionCount: missions.length,
-      attendanceCount: attended.length,
+    return PersonalActivityStats.fromRecords(
+      commitments: snapshots[0].docs.map((document) => document.data()),
+      attendanceRecords: snapshots[1].docs.map((document) => document.data()),
     );
   }
 
@@ -130,17 +118,47 @@ class ProfileRepository {
       throw StateError('Cette opération est réservée au compte connecté.');
     }
   }
-
-  List<QueryDocumentSnapshot<Map<String, dynamic>>> _uniqueById(
-    List<QueryDocumentSnapshot<Map<String, dynamic>>> documents,
-  ) {
-    return {
-      for (final document in documents) document.id: document,
-    }.values.toList(growable: false);
-  }
 }
 
 class PersonalActivityStats {
+  factory PersonalActivityStats.fromRecords({
+    required Iterable<Map<String, dynamic>> commitments,
+    required Iterable<Map<String, dynamic>> attendanceRecords,
+  }) {
+    final records = commitments.toList(growable: false);
+    final donations = records
+        .where((record) => record['type'] == 'donation')
+        .toList(growable: false);
+    final missions = records
+        .where((record) => record['type'] == 'volunteer')
+        .toList(growable: false);
+    final inactiveStatuses = {
+      'completed',
+      'cancelled',
+      'canceled',
+      'rejected',
+      'fulfilled',
+      'no_show',
+    };
+    final activeCommitments = records.where((record) {
+      final status = record['status'];
+      return status is! String ||
+          !inactiveStatuses.contains(status.toLowerCase());
+    }).length;
+    final attended = attendanceRecords.where((record) {
+      final status = record['status'];
+      return status == 'checkedIn' || status == 'checkedOut';
+    }).length;
+
+    return PersonalActivityStats(
+      donationCount: donations.length,
+      commitmentCount: records.length,
+      activeCommitmentCount: activeCommitments,
+      missionCount: missions.length,
+      attendanceCount: attended,
+    );
+  }
+
   const PersonalActivityStats({
     required this.donationCount,
     required this.commitmentCount,

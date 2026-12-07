@@ -53,6 +53,19 @@ class ReportRepository {
     final volunteers = withinPeriod(snapshots[4]);
     final needs = snapshots[5].docs;
     final transactions = withinPeriod(snapshots[6]);
+    final campaignTitles = {
+      for (final campaign in campaigns)
+        campaign.id:
+            _stringField(campaign.data(), const ['title', 'name']) ??
+            'Campagne ${campaign.id}',
+    };
+    final satisfiedNeedCount = ReportAnalytics.countSatisfiedNeeds(
+      needs.map((document) => document.data()),
+    );
+    final beneficiaryAid = ReportAnalytics.summarizeBeneficiaryAid(
+      transactions.map((document) => document.data()),
+      campaignTitles: campaignTitles,
+    );
 
     final donorIds = <String>{};
     for (final document in [...donations, ...donationCommitments]) {
@@ -102,7 +115,16 @@ class ReportRepository {
                   .where(
                     (document) => _campaignId(document.data()) == campaignId,
                   )
-                  .map(_toReportQuantity);
+                  .map(
+                    (document) => ReportAnalytics.quantityFromTransaction(
+                      document.data(),
+                    ),
+                  );
+              final campaignNeeds = needs
+                  .where(
+                    (document) => _campaignId(document.data()) == campaignId,
+                  )
+                  .map((document) => document.data());
               return CampaignReport(
                 title:
                     _stringField(data, const ['title', 'name']) ??
@@ -112,6 +134,8 @@ class ReportRepository {
                     (data['isActive'] == true ? 'Active' : 'Terminée'),
                 donationCount: campaignDonations.length,
                 commitmentCount: campaignCommitments.length,
+                satisfiedNeedCount:
+                    ReportAnalytics.countSatisfiedNeeds(campaignNeeds),
                 receivedQuantity: ReportAnalytics.sumQuantity(
                   campaignTransactions,
                   const {'received', 'collection', 'collected'},
@@ -144,6 +168,8 @@ class ReportRepository {
         'distribution',
         'delivered',
       }),
+      satisfiedNeedCount: satisfiedNeedCount,
+      beneficiaryAid: beneficiaryAid,
       urgentNeedCount: needs.where(_isUrgentNeed).length,
       activity: _buildActivity(
         [...donations, ...donationCommitments],
@@ -201,20 +227,11 @@ class ReportRepository {
     Set<String> matchingTypes,
   ) {
     return ReportAnalytics.sumQuantity(
-      transactions.map(_toReportQuantity),
+      transactions.map(
+        (document) =>
+            ReportAnalytics.quantityFromTransaction(document.data()),
+      ),
       matchingTypes,
-    );
-  }
-
-  ReportQuantity _toReportQuantity(
-    QueryDocumentSnapshot<Map<String, dynamic>> document,
-  ) {
-    final data = document.data();
-    return ReportQuantity(
-      (_stringField(data, const ['type', 'direction', 'action']) ?? ''),
-      (data['quantity'] ?? data['amount'] ?? data['units']) is num
-          ? (data['quantity'] ?? data['amount'] ?? data['units']) as num
-          : 0,
     );
   }
 

@@ -70,6 +70,8 @@ NeedTransaction needTransactionFromDoc(
     needName: d['needName'] as String?,
     unit: d['unit'] as String?,
     userName: d['userName'] as String?,
+    beneficiaryId: d['beneficiaryId'] as String?,
+    beneficiaryName: d['beneficiaryName'] as String?,
   );
 }
 
@@ -95,5 +97,7 @@ Map<String, dynamic> needTransactionToMap(
       'note': t.note,
       'receivedAfter': t.receivedAfter,
       'distributedAfter': t.distributedAfter,
+      if (t.beneficiaryId != null) 'beneficiaryId': t.beneficiaryId,
+      if (t.beneficiaryName != null) 'beneficiaryName': t.beneficiaryName,
       'createdAt': Timestamp.fromDate(t.createdAt),
     };

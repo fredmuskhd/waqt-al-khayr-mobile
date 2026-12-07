@@ -196,6 +196,7 @@ class _ReminderSelector extends StatelessWidget {
         value: value,
         items: const [
           DropdownMenuItem(value: 1, child: Text('1 h')),
+          DropdownMenuItem(value: 2, child: Text('2 h')),
           DropdownMenuItem(value: 6, child: Text('6 h')),
           DropdownMenuItem(value: 12, child: Text('12 h')),
           DropdownMenuItem(value: 24, child: Text('24 h')),

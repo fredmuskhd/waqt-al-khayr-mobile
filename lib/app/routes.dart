@@ -35,6 +35,7 @@ abstract final class AppRoutes {
   static const adminMap = '/admin/map';
   static const adminAttendanceScan = '/admin/attendance/scan';
   static const adminLocations = '/admin/locations';
+  static const adminBeneficiaries = '/admin/beneficiaries';
   static const adminPosts = '/admin/posts';
   static const adminUsers = '/admin/users';
   static const adminReports = '/admin/reports';

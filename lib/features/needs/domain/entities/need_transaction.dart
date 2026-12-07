@@ -36,6 +36,8 @@ class NeedTransaction {
     this.needName,
     this.unit,
     this.userName,
+    this.beneficiaryId,
+    this.beneficiaryName,
   });
 
   final String id;
@@ -58,6 +60,8 @@ class NeedTransaction {
   final String? needName;
   final String? unit;
   final String? userName;
+  final String? beneficiaryId;
+  final String? beneficiaryName;
 
   /// Quantité reçue AVANT le mouvement (ancienne valeur d'une correction).
   double get receivedBefore => switch (type) {

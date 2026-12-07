@@ -49,6 +49,7 @@ class StockMovementService {
     required TransactionType type,
     required double quantity,
     String? note,
+    String? beneficiaryId,
   }) async {
     if (!_user.isAdmin) {
       throw const DomainException(
@@ -61,6 +62,7 @@ class StockMovementService {
       type: type,
       quantity: quantity,
       note: note,
+      beneficiaryId: beneficiaryId,
     );
   }
 }

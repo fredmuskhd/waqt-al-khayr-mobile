@@ -4,7 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/errors/domain_exception.dart';
+import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/utils/formatters.dart';
+import '../../../../beneficiaries/data/beneficiary_repository.dart';
+import '../../../../beneficiaries/domain/beneficiary.dart';
 import '../../../../needs/domain/entities/need.dart';
 import '../../../../needs/domain/entities/need_transaction.dart';
 import '../../../../needs/domain/services/need_validator.dart';
@@ -49,6 +52,7 @@ class _MovementSheetState extends ConsumerState<MovementSheet> {
   late TransactionType _type = widget.initialType;
   final _quantity = TextEditingController();
   final _note = TextEditingController();
+  String? _beneficiaryId;
   bool _saving = false;
   String? _serverError;
 
@@ -69,9 +73,9 @@ class _MovementSheetState extends ConsumerState<MovementSheet> {
   void _refresh() => setState(() => _serverError = null);
 
   StockState get _current => StockState(
-        received: widget.need.receivedQuantity,
-        distributed: widget.need.distributedQuantity,
-      );
+    received: widget.need.receivedQuantity,
+    distributed: widget.need.distributedQuantity,
+  );
 
   double? get _qty => NeedValidator.parseQuantity(_quantity.text);
 
@@ -98,11 +102,14 @@ class _MovementSheetState extends ConsumerState<MovementSheet> {
   Future<void> _submit() async {
     setState(() => _saving = true);
     try {
-      final tx = await ref.read(stockMovementServiceProvider).record(
+      final tx = await ref
+          .read(stockMovementServiceProvider)
+          .record(
             needId: widget.need.id,
             type: _type,
             quantity: _qty!,
             note: _note.text,
+            beneficiaryId: _beneficiaryId,
           );
       if (mounted) Navigator.of(context).pop(tx);
     } on DomainException catch (e) {
@@ -117,11 +124,24 @@ class _MovementSheetState extends ConsumerState<MovementSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final need = widget.need;
+    final beneficiaries = ref.watch(activeBeneficiariesProvider);
     final (after, ruleError) = _simulate();
     final noteRequired = _type.isCorrection;
     final noteMissing = noteRequired && _note.text.trim().isEmpty;
     final max = StockRules.maxQuantity(_current, _type);
-    final canSubmit = after != null && !noteMissing && !_saving;
+    final beneficiarySelected = beneficiaries.maybeWhen(
+      data: (items) =>
+          items.any((beneficiary) => beneficiary.id == _beneficiaryId),
+      orElse: () => false,
+    );
+    final beneficiaryMissing =
+        _type == TransactionType.distributed && !beneficiarySelected;
+    final canChooseBeneficiary = beneficiaries.maybeWhen(
+      data: (items) => items.isNotEmpty,
+      orElse: () => false,
+    );
+    final canSubmit =
+        after != null && !noteMissing && !beneficiaryMissing && !_saving;
     final error = ruleError ?? _serverError;
 
     return Padding(
@@ -138,8 +158,9 @@ class _MovementSheetState extends ConsumerState<MovementSheet> {
           children: [
             Text(
               need.name,
-              style: theme.textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800),
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
             Text(
               'Reçus ${Fmt.qty(need.receivedQuantity)} · distribués '
@@ -159,12 +180,66 @@ class _MovementSheetState extends ConsumerState<MovementSheet> {
                     selected: _type == t,
                     onSelected: (_) => setState(() {
                       _type = t;
+                      if (t != TransactionType.distributed) {
+                        _beneficiaryId = null;
+                      }
                       _serverError = null;
                     }),
                   ),
               ],
             ),
             const SizedBox(height: 16),
+            if (_type == TransactionType.distributed) ...[
+              beneficiaries.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: LinearProgressIndicator(),
+                ),
+                error: (error, stackTrace) => Text(
+                  'Impossible de charger les bénéficiaires : $error',
+                  style: TextStyle(color: scheme.error),
+                ),
+                data: (items) {
+                  if (items.isEmpty) {
+                    return const _Message(
+                      text:
+                          'Ajoutez une fiche bénéficiaire active avant '
+                          'd’enregistrer une distribution.',
+                      color: AppColors.error,
+                      icon: CupertinoIcons.person_add,
+                    );
+                  }
+                  final selectedId =
+                      items.any(
+                        (beneficiary) => beneficiary.id == _beneficiaryId,
+                      )
+                      ? _beneficiaryId
+                      : null;
+                  return DropdownButtonFormField<String>(
+                    initialValue: selectedId,
+                    decoration: const InputDecoration(
+                      labelText: 'Bénéficiaire *',
+                      helperText: 'Pour une famille, enregistrez une distribution par fiche.',
+                    ),
+                    items: [
+                      for (final beneficiary in items)
+                        DropdownMenuItem(
+                          value: beneficiary.id,
+                          child: Text(
+                            _beneficiaryLabel(beneficiary),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      _beneficiaryId = value;
+                      _serverError = null;
+                    }),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
             Row(
               children: [
                 IconButton.outlined(
@@ -178,8 +253,9 @@ class _MovementSheetState extends ConsumerState<MovementSheet> {
                     controller: _quantity,
                     autofocus: true,
                     textAlign: TextAlign.center,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     inputFormatters: [
                       FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                     ],
@@ -215,10 +291,21 @@ class _MovementSheetState extends ConsumerState<MovementSheet> {
             ),
             const SizedBox(height: 14),
             if (error != null)
-              _Message(text: error, color: scheme.error, icon: CupertinoIcons.exclamationmark_triangle)
+              _Message(
+                text: error,
+                color: scheme.error,
+                icon: CupertinoIcons.exclamationmark_triangle,
+              )
+            else if (beneficiaryMissing && canChooseBeneficiary)
+              _Message(
+                text: 'Choisissez une personne ou une famille bénéficiaire.',
+                color: scheme.error,
+                icon: CupertinoIcons.exclamationmark_triangle,
+              )
             else if (after != null)
               _Message(
-                text: 'Après enregistrement : reçus ${Fmt.qty(after.received)}'
+                text:
+                    'Après enregistrement : reçus ${Fmt.qty(after.received)}'
                     ' · distribués ${Fmt.qty(after.distributed)} · en stock '
                     '${Fmt.qty(after.available)} ${need.unit}',
                 color: scheme.primary,
@@ -245,12 +332,18 @@ class _MovementSheetState extends ConsumerState<MovementSheet> {
   }
 }
 
+String _beneficiaryLabel(Beneficiary beneficiary) {
+  final members = beneficiary.householdSize;
+  return '${beneficiary.name} · ${beneficiary.kind.label}'
+      '${beneficiary.kind == BeneficiaryKind.family ? ' · $members personnes' : ''}';
+}
+
 IconData movementIcon(TransactionType t) => switch (t) {
-      TransactionType.received => CupertinoIcons.tray_arrow_down,
-      TransactionType.distributed => CupertinoIcons.tray_arrow_up,
-      TransactionType.adjustmentIn => CupertinoIcons.plus_circle,
-      TransactionType.adjustmentOut => CupertinoIcons.minus_circle,
-    };
+  TransactionType.received => CupertinoIcons.tray_arrow_down,
+  TransactionType.distributed => CupertinoIcons.tray_arrow_up,
+  TransactionType.adjustmentIn => CupertinoIcons.plus_circle,
+  TransactionType.adjustmentOut => CupertinoIcons.minus_circle,
+};
 
 class _Message extends StatelessWidget {
   const _Message({required this.text, required this.color, required this.icon});
@@ -271,7 +364,9 @@ class _Message extends StatelessWidget {
         children: [
           Icon(icon, color: color, size: 18),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: TextStyle(color: color))),
+          Expanded(
+            child: Text(text, style: TextStyle(color: color)),
+          ),
         ],
       ),
     );

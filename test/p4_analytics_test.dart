@@ -5,9 +5,46 @@ import 'package:waqt_al_khayr_mobile/features/locations/domain/location.dart';
 import 'package:waqt_al_khayr_mobile/features/map/domain/map_point.dart';
 import 'package:waqt_al_khayr_mobile/features/notifications/domain/app_notification.dart';
 import 'package:waqt_al_khayr_mobile/features/posts/domain/post.dart';
+import 'package:waqt_al_khayr_mobile/features/profile/data/profile_repository.dart';
 import 'package:waqt_al_khayr_mobile/features/reports/domain/report.dart';
 
 void main() {
+  group('personal activity stats', () {
+    test('empty activity returns zeroes', () {
+      final stats = PersonalActivityStats.fromRecords(
+        commitments: const [],
+        attendanceRecords: const [],
+      );
+
+      expect(stats.donationCount, 0);
+      expect(stats.commitmentCount, 0);
+      expect(stats.activeCommitmentCount, 0);
+      expect(stats.missionCount, 0);
+      expect(stats.attendanceCount, 0);
+    });
+
+    test('counts own commitment types and completed attendance records', () {
+      final stats = PersonalActivityStats.fromRecords(
+        commitments: [
+          {'type': 'donation', 'status': 'pending'},
+          {'type': 'volunteer', 'status': 'confirmed'},
+          {'type': 'volunteer', 'status': 'no_show'},
+        ],
+        attendanceRecords: [
+          {'status': 'expected'},
+          {'status': 'checkedIn'},
+          {'status': 'checkedOut'},
+        ],
+      );
+
+      expect(stats.donationCount, 1);
+      expect(stats.commitmentCount, 3);
+      expect(stats.activeCommitmentCount, 2);
+      expect(stats.missionCount, 2);
+      expect(stats.attendanceCount, 2);
+    });
+  });
+
   test('map distance is measured in kilometers along the earth surface', () {
     final point = MapPoint(
       id: 'place',

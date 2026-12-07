@@ -32,6 +32,7 @@ abstract interface class NeedTransactionRepository {
     required TransactionType type,
     required double quantity,
     String? note,
+    String? beneficiaryId,
   });
 
   Stream<List<NeedTransaction>> watchForNeed(String needId);

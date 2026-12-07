@@ -5,6 +5,7 @@ import '../features/attendance/presentation/attendance_page.dart';
 import '../features/attendance/presentation/attendance_qr_page.dart';
 import '../features/attendance/presentation/attendance_scanner_page.dart';
 import '../features/badges/presentation/solidarity_passport_page.dart';
+import '../features/beneficiaries/presentation/beneficiaries_page.dart';
 import '../features/commitments/presentation/commitment_details_page.dart';
 import '../features/commitments/presentation/commitments_page.dart';
 import '../features/favorites/presentation/favorites_page.dart';
@@ -117,6 +118,10 @@ final List<RouteBase> moduleAdminRoutes = [
   GoRoute(
     path: AppRoutes.adminLocations,
     builder: (context, state) => const LocationsPage(),
+  ),
+  GoRoute(
+    path: AppRoutes.adminBeneficiaries,
+    builder: (context, state) => const BeneficiariesPage(),
   ),
   GoRoute(
     path: AppRoutes.adminPosts,

@@ -75,7 +75,8 @@ service cloud.firestore {
           'email',
           'phoneNumber',
           'roles',
-          'photoUrl'
+          'photoUrl',
+          'coverPhotoUrl'
         ])
         && request.resource.data.displayName is string
         && request.resource.data.email == request.auth.token.email
@@ -88,7 +89,12 @@ service cloud.firestore {
       allow update: if signedIn()
         && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['displayName', 'phoneNumber', 'photoUrl'])
+          .hasOnly([
+            'displayName',
+            'phoneNumber',
+            'photoUrl',
+            'coverPhotoUrl'
+          ])
         && request.resource.data.displayName is string
         && request.resource.data.phoneNumber is string;
 
@@ -116,6 +122,55 @@ service cloud.firestore {
 
     match /need_transactions/{transactionId} {
       allow read, write: if isPlatformAdmin();
+    }
+
+    match /beneficiaries/{beneficiaryId} {
+      allow read: if isPlatformAdmin();
+      allow create: if isPlatformAdmin()
+        && request.resource.data.keys().hasOnly([
+          'name',
+          'kind',
+          'householdSize',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.kind in ['person', 'family']
+        && request.resource.data.householdSize is int
+        && request.resource.data.householdSize >= 1
+        && request.resource.data.householdSize <= 50
+        && request.resource.data.isActive is bool
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && (
+          request.resource.data.kind == 'family'
+          || request.resource.data.householdSize == 1
+        );
+      allow update: if isPlatformAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'name',
+            'kind',
+            'householdSize',
+            'isActive',
+            'updatedAt'
+          ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.kind in ['person', 'family']
+        && request.resource.data.householdSize is int
+        && request.resource.data.householdSize >= 1
+        && request.resource.data.householdSize <= 50
+        && request.resource.data.isActive is bool
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && (
+          request.resource.data.kind == 'family'
+          || request.resource.data.householdSize == 1
+        );
+      allow delete: if false;
     }
 
     match /favorites/{favoriteId} {

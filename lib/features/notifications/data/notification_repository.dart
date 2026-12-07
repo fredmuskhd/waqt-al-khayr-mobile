@@ -10,6 +10,7 @@ import '../../../core/services/local_notification_service.dart';
 import '../../auth/data/auth_providers.dart';
 import '../../user_preferences/domain/user_preferences.dart';
 import '../domain/app_notification.dart';
+import '../domain/mission_reminder_schedule.dart';
 
 class NotificationRepository implements NotificationEventBus {
   NotificationRepository({
@@ -76,9 +77,8 @@ class NotificationRepository implements NotificationEventBus {
         .collection('notification_preferences')
         .doc(userId)
         .get();
-    if (!NotificationPreferences.fromMap(
-      preferences.data(),
-    ).isEnabled(category)) {
+    if (!NotificationPreferences.fromMap(preferences.data())
+        .isEnabled(category)) {
       return null;
     }
 
@@ -115,9 +115,8 @@ class NotificationRepository implements NotificationEventBus {
         .collection('notification_preferences')
         .doc(userId)
         .get();
-    if (!NotificationPreferences.fromMap(
-      preferences.data(),
-    ).isEnabled(category)) {
+    if (!NotificationPreferences.fromMap(preferences.data())
+        .isEnabled(category)) {
       return null;
     }
     if (!scheduledAt.isAfter(DateTime.now())) {
@@ -315,29 +314,52 @@ class NotificationRepository implements NotificationEventBus {
         route: details.$4,
         referenceId: referenceId,
       );
-      final reminderAt = switch (event.type) {
-        NotificationEventType.commitmentCreated => event.scheduledAt?.subtract(
-          Duration(
-            hours: await _reminderHoursBefore(event.userId, mission: true),
-          ),
-        ),
-        NotificationEventType.campaignEndingSoon => event.scheduledAt?.subtract(
-          Duration(
-            hours: await _reminderHoursBefore(event.userId, mission: false),
-          ),
-        ),
-        _ => null,
-      };
-      if (reminderAt != null && reminderAt.isAfter(DateTime.now())) {
-        await scheduleForUser(
-          userId: event.userId,
-          title: details.$2,
-          body: 'Rappel : ${details.$3}',
-          category: NotificationCategory.reminder,
-          scheduledAt: reminderAt,
-          route: details.$4,
-          referenceId: referenceId,
+      if (event.type == NotificationEventType.commitmentCreated &&
+          event.scheduledAt != null) {
+        final now = DateTime.now();
+        final hours = await _reminderHoursBefore(event.userId, mission: true);
+        final reminderAt = missionReminderAt(
+          startsAt: event.scheduledAt!,
+          now: now,
+          leadTime: Duration(hours: hours),
         );
+        if (reminderAt != null) {
+          if (reminderAt.isAfter(DateTime.now())) {
+            await scheduleForUser(
+              userId: event.userId,
+              title: 'Rappel de mission',
+              body: 'Votre mission bénévole commence bientôt.',
+              category: NotificationCategory.reminder,
+              scheduledAt: reminderAt,
+              route: details.$4,
+              referenceId: referenceId,
+            );
+          } else {
+            await createForUser(
+              userId: event.userId,
+              title: 'Rappel de mission',
+              body: 'Votre mission commence dans moins de $hours h.',
+              category: NotificationCategory.reminder,
+              route: details.$4,
+              referenceId: referenceId,
+            );
+          }
+        }
+      } else if (event.type == NotificationEventType.campaignEndingSoon &&
+          event.scheduledAt != null) {
+        final hours = await _reminderHoursBefore(event.userId, mission: false);
+        final reminderAt = event.scheduledAt!.subtract(Duration(hours: hours));
+        if (reminderAt.isAfter(DateTime.now())) {
+          await scheduleForUser(
+            userId: event.userId,
+            title: details.$2,
+            body: 'Rappel : ${details.$3}',
+            category: NotificationCategory.reminder,
+            scheduledAt: reminderAt,
+            route: details.$4,
+            referenceId: referenceId,
+          );
+        }
       }
     }
     _eventController.add(event);

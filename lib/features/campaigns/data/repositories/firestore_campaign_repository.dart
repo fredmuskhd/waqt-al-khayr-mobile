@@ -76,7 +76,16 @@ class FirestoreCampaignRepository implements CampaignRepository {
       for (final c in sorted)
         CampaignOverview(
           campaign: c,
-          category: c.categoryId == null ? null : categories[c.categoryId],
+          category: c.categoryId == null
+              ? null
+              : categories[c.categoryId] ??
+                    (c.customCategoryName == null
+                        ? null
+                        : CampaignCategory(
+                            id: c.categoryId!,
+                            name: c.customCategoryName!,
+                            iconName: 'heart',
+                          )),
           needs: _needsOf(needsByCampaign, c.id),
         ),
     ];

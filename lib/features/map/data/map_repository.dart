@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../campaigns/domain/entities/campaign.dart';
+import '../../campaigns/presentation/providers/campaign_providers.dart';
 import '../../locations/data/location_repository.dart';
 import '../domain/map_point.dart';
 
@@ -29,4 +31,21 @@ final mapPointsForCampaignProvider =
       return ref
           .watch(mapRepositoryProvider)
           .watchPoints(campaignId: campaignId);
+    });
+
+final campaignMapPointsProvider =
+    StreamProvider.family<List<MapPoint>, String?>((ref, campaignId) {
+      return ref
+          .watch(campaignRepositoryProvider)
+          .watchCampaigns(statuses: CampaignStatus.publicStatuses)
+          .map(
+            (campaigns) => campaigns
+                .where((overview) {
+                  final campaign = overview.campaign;
+                  return campaign.hasCoordinates &&
+                      (campaignId == null || campaign.id == campaignId);
+                })
+                .map((overview) => MapPoint.fromCampaign(overview.campaign))
+                .toList(growable: false),
+          );
     });

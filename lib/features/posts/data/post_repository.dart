@@ -53,9 +53,17 @@ class PostRepository {
         );
   }
 
-  Stream<List<Map<String, String>>> watchCampaigns() {
-    return _firestore
-        .collection('campaigns')
+  Stream<List<Map<String, String>>> watchCampaigns({
+    required bool includeDrafts,
+  }) {
+    Query<Map<String, dynamic>> query = _firestore.collection('campaigns');
+    if (!includeDrafts) {
+      query = query.where(
+        'status',
+        whereIn: const ['scheduled', 'active', 'completed'],
+      );
+    }
+    return query
         .snapshots()
         .map(
           (snapshot) => snapshot.docs
@@ -233,6 +241,9 @@ final postMediaProvider = StreamProvider.family<List<PostMedia>, String>((
   return ref.watch(postRepositoryProvider).watchMedia(postId);
 });
 
-final postCampaignsProvider = StreamProvider<List<Map<String, String>>>((ref) {
-  return ref.watch(postRepositoryProvider).watchCampaigns();
-});
+final postCampaignsProvider =
+    StreamProvider.family<List<Map<String, String>>, bool>((ref, manage) {
+      return ref
+          .watch(postRepositoryProvider)
+          .watchCampaigns(includeDrafts: manage);
+    });

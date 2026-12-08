@@ -55,6 +55,7 @@ class Campaign {
     this.description = '',
     this.coverImage,
     this.categoryId,
+    this.customCategoryName,
     this.additionalCategoryIds = const [],
     this.organizerId,
     this.startDate,
@@ -72,6 +73,7 @@ class Campaign {
   /// URL https ou image data:image (base64) choisie dans la galerie.
   final String? coverImage;
   final String? categoryId;
+  final String? customCategoryName;
 
   /// Catégories supplémentaires (la principale reste dans [categoryId]).
   final List<String> additionalCategoryIds;
@@ -103,6 +105,7 @@ class Campaign {
     String? description,
     String? Function()? coverImage,
     String? Function()? categoryId,
+    String? Function()? customCategoryName,
     List<String>? additionalCategoryIds,
     String? Function()? organizerId,
     DateTime? Function()? startDate,
@@ -121,6 +124,9 @@ class Campaign {
       description: description ?? this.description,
       coverImage: coverImage != null ? coverImage() : this.coverImage,
       categoryId: categoryId != null ? categoryId() : this.categoryId,
+      customCategoryName: customCategoryName != null
+          ? customCategoryName()
+          : this.customCategoryName,
       additionalCategoryIds:
           additionalCategoryIds ?? this.additionalCategoryIds,
       organizerId: organizerId != null ? organizerId() : this.organizerId,

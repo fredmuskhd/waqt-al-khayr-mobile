@@ -73,7 +73,10 @@ class PostDetailPage extends ConsumerWidget {
                   ),
                   if (post.campaignId != null) ...[
                     const SizedBox(height: AppSpacing.md),
-                    _CampaignLabel(campaignId: post.campaignId!),
+                    _CampaignLabel(
+                      campaignId: post.campaignId!,
+                      manage: manage,
+                    ),
                   ],
                   const SizedBox(height: AppSpacing.lg),
                   SelectableText(
@@ -193,13 +196,14 @@ class _CategoryLabel extends StatelessWidget {
 }
 
 class _CampaignLabel extends ConsumerWidget {
-  const _CampaignLabel({required this.campaignId});
+  const _CampaignLabel({required this.campaignId, required this.manage});
 
   final String campaignId;
+  final bool manage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final campaigns = ref.watch(postCampaignsProvider);
+    final campaigns = ref.watch(postCampaignsProvider(manage));
     return campaigns.when(
       loading: () => const SizedBox.shrink(),
       error: (error, stackTrace) => Text(

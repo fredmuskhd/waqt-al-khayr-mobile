@@ -117,6 +117,9 @@ class HomePage extends ConsumerWidget {
                             : CupertinoIcons.heart,
                         title: _featureTitle,
                         subtitle: _featureSubtitle,
+                        onTap: () => context.push(
+                          role == UserRole.admin ? '/admin/menu' : '/actions',
+                        ),
                       ),
                       if (role == UserRole.admin) ...[
                         const SizedBox(height: 14),
@@ -188,45 +191,54 @@ class _FeatureCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
+    required this.onTap,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE9F5EF),
-                borderRadius: BorderRadius.circular(15),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE9F5EF),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(icon, color: AppColors.forest),
               ),
-              child: Icon(icon, color: AppColors.forest),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: 4),
-                  Text(subtitle, style: Theme.of(context).textTheme.bodyMedium),
-                ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Icon(
-              CupertinoIcons.chevron_right,
-              color: AppColors.muted,
-              size: 18,
-            ),
-          ],
+              const Icon(
+                CupertinoIcons.chevron_right,
+                color: AppColors.muted,
+                size: 18,
+              ),
+            ],
+          ),
         ),
       ),
     );

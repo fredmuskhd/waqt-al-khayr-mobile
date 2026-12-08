@@ -27,7 +27,7 @@ class _PostsPageState extends ConsumerState<PostsPage> {
     final posts = ref.watch(
       postFeedProvider((manage: widget.manage, campaignId: _campaignId)),
     );
-    final campaigns = ref.watch(postCampaignsProvider);
+    final campaigns = ref.watch(postCampaignsProvider(widget.manage));
     final userId = ref.watch(authSessionProvider).asData?.value.user?.uid;
 
     return Scaffold(

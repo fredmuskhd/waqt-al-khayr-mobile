@@ -1,5 +1,6 @@
 import '../../locations/domain/location.dart';
 import 'package:latlong2/latlong.dart';
+import '../../campaigns/domain/entities/campaign.dart';
 
 class MapPoint {
   const MapPoint({
@@ -42,5 +43,19 @@ class MapPoint {
     description: location.description,
     phoneNumber: location.phoneNumber,
     openingHours: location.openingHours,
+  );
+
+  factory MapPoint.fromCampaign(Campaign campaign) => MapPoint(
+    id: 'campaign-${campaign.id}',
+    name: campaign.locationName?.trim().isNotEmpty == true
+        ? campaign.locationName!.trim()
+        : campaign.title,
+    address: campaign.address ?? '',
+    latitude: campaign.latitude!,
+    longitude: campaign.longitude!,
+    type: LocationType.collection,
+    description: campaign.description,
+    phoneNumber: '',
+    openingHours: const {},
   );
 }

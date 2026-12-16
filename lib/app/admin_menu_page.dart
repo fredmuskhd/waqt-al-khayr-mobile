@@ -57,7 +57,7 @@ class AdminMenuPage extends StatelessWidget {
               itemBuilder: (context, index) {
                 final (icon, label, path) = _items[index];
                 return AppCard(
-                  onTap: () => context.go(path),
+                  onTap: () => context.push(path),
                   child: Row(
                     children: [
                       Icon(icon, color: AppColors.forest),

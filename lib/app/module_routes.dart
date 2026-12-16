@@ -17,6 +17,7 @@ import '../features/posts/presentation/posts_page.dart';
 import '../features/profile/presentation/profile_page.dart';
 import '../features/reports/presentation/reports_page.dart';
 import '../features/user_preferences/presentation/user_preferences_page.dart';
+import '../features/users/presentation/users_page.dart';
 import '../features/volunteers/presentation/volunteer_slot_details_page.dart';
 import '../features/volunteers/presentation/volunteers_page.dart';
 import 'routes.dart';
@@ -96,6 +97,10 @@ final List<RouteBase> modulePublicRoutes = [
 ];
 
 final List<RouteBase> moduleAdminRoutes = [
+  GoRoute(
+    path: AppRoutes.adminUsers,
+    builder: (context, state) => const UsersPage(),
+  ),
   GoRoute(
     path: AppRoutes.adminEngagements,
     builder: (context, state) => const CommitmentsPage(),

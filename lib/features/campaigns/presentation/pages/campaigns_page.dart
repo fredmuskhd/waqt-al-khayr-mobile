@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/location/user_position_provider.dart';
 import '../../../../core/session/current_user_provider.dart';
+import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../campaign_paths.dart';
 import '../../domain/services/campaign_query.dart';
@@ -81,12 +83,8 @@ class CampaignsPage extends ConsumerWidget {
                         overview: o,
                         distanceKm: CampaignQuery.distanceKm(o, position),
                         isFavorite: favorites.contains(o.campaign.id),
-                        onToggleFavorite: () => ref
-                            .read(favoriteRepositoryProvider)
-                            .toggle(
-                              ref.read(currentUserProvider).id,
-                              o.campaign.id,
-                            ),
+                        onToggleFavorite: () =>
+                            _toggleFavorite(context, ref, o.campaign.id),
                         onTap: () =>
                             context.push(CampaignPaths.details(o.campaign.id)),
                       );
@@ -99,6 +97,40 @@ class CampaignsPage extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _toggleFavorite(
+    BuildContext context,
+    WidgetRef ref,
+    String campaignId,
+  ) async {
+    try {
+      final added = await ref
+          .read(favoriteRepositoryProvider)
+          .toggle(ref.read(currentUserProvider).id, campaignId);
+      if (context.mounted) {
+        showSnack(
+          context,
+          added ? 'Ajoutée à vos favoris' : 'Retirée de vos favoris',
+        );
+      }
+    } on FirebaseException catch (error) {
+      if (context.mounted) {
+        showSnack(
+          context,
+          'Mise à jour des favoris impossible : ${error.message ?? error.code}',
+          error: true,
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        showSnack(
+          context,
+          'Mise à jour des favoris impossible : $error',
+          error: true,
+        );
+      }
+    }
   }
 }
 

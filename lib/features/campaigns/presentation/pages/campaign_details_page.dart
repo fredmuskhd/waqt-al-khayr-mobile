@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,18 +57,7 @@ class CampaignDetailsPage extends ConsumerWidget {
             overview: overview,
             isFavorite: isFavorite,
             onShare: () => CampaignShare.share(overview),
-            onToggleFavorite: () async {
-              final added = await ref.read(favoriteRepositoryProvider).toggle(
-                    ref.read(currentUserProvider).id,
-                    campaignId,
-                  );
-              if (context.mounted) {
-                showSnack(
-                  context,
-                  added ? 'Ajoutée à vos favoris' : 'Retirée de vos favoris',
-                );
-              }
-            },
+            onToggleFavorite: () => _toggleFavorite(context, ref),
             onNeedTap: (need) =>
                 context.push(ExternalPaths.contribute(campaignId, need.id)),
             onContribute: firstOpenNeed == null
@@ -81,5 +71,35 @@ class CampaignDetailsPage extends ConsumerWidget {
           );
         },
     );
+  }
+
+  Future<void> _toggleFavorite(BuildContext context, WidgetRef ref) async {
+    try {
+      final added = await ref
+          .read(favoriteRepositoryProvider)
+          .toggle(ref.read(currentUserProvider).id, campaignId);
+      if (context.mounted) {
+        showSnack(
+          context,
+          added ? 'Ajoutée à vos favoris' : 'Retirée de vos favoris',
+        );
+      }
+    } on FirebaseException catch (error) {
+      if (context.mounted) {
+        showSnack(
+          context,
+          'Mise à jour des favoris impossible : ${error.message ?? error.code}',
+          error: true,
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        showSnack(
+          context,
+          'Mise à jour des favoris impossible : $error',
+          error: true,
+        );
+      }
+    }
   }
 }

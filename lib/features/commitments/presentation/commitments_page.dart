@@ -8,6 +8,8 @@ import '../../../core/widgets/app_empty_state.dart';
 import '../../attendance/data/attendance_repository.dart';
 import '../../commitments/data/commitment_repository.dart';
 import '../../commitments/domain/commitment.dart';
+import '../../campaigns/domain/entities/campaign_overview.dart';
+import '../../campaigns/presentation/providers/campaign_providers.dart';
 import '../../volunteer_slots/data/volunteer_slot_repository.dart';
 import '../../volunteer_slots/domain/volunteer_slot.dart';
 import 'commitment_tile.dart';
@@ -654,23 +656,19 @@ class _SlotFormResult {
   final bool isOpen;
 }
 
-class _SlotEditorDialog extends StatefulWidget {
+class _SlotEditorDialog extends ConsumerStatefulWidget {
   const _SlotEditorDialog({required this.slot});
 
   final VolunteerSlot? slot;
 
   @override
-  State<_SlotEditorDialog> createState() => _SlotEditorDialogState();
+  ConsumerState<_SlotEditorDialog> createState() => _SlotEditorDialogState();
 }
 
-class _SlotEditorDialogState extends State<_SlotEditorDialog> {
+class _SlotEditorDialogState extends ConsumerState<_SlotEditorDialog> {
   final _formKey = GlobalKey<FormState>();
-  late final _campaignId = TextEditingController(
-    text: widget.slot?.campaignId ?? '',
-  );
-  late final _campaignTitle = TextEditingController(
-    text: widget.slot?.campaignTitle ?? '',
-  );
+  late String? _campaignId = widget.slot?.campaignId;
+  late String? _campaignTitle = widget.slot?.campaignTitle;
   late final _title = TextEditingController(text: widget.slot?.title ?? '');
   late final _location = TextEditingController(
     text: widget.slot?.locationName ?? '',
@@ -693,8 +691,6 @@ class _SlotEditorDialogState extends State<_SlotEditorDialog> {
 
   @override
   void dispose() {
-    _campaignId.dispose();
-    _campaignTitle.dispose();
     _title.dispose();
     _location.dispose();
     _description.dispose();
@@ -705,6 +701,7 @@ class _SlotEditorDialogState extends State<_SlotEditorDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final campaigns = ref.watch(adminCampaignsProvider);
     return AlertDialog(
       title: Text(
         widget.slot == null ? 'Nouveau créneau' : 'Modifier le créneau',
@@ -717,8 +714,7 @@ class _SlotEditorDialogState extends State<_SlotEditorDialog> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _field(_campaignId, 'Identifiant de campagne'),
-                _field(_campaignTitle, 'Nom de la campagne'),
+                _campaignField(campaigns),
                 _field(_title, 'Nom de la mission'),
                 _field(_location, 'Lieu'),
                 _field(_description, 'Description', required: false),
@@ -773,6 +769,79 @@ class _SlotEditorDialogState extends State<_SlotEditorDialog> {
         ),
         FilledButton(onPressed: _save, child: const Text('Enregistrer')),
       ],
+    );
+  }
+
+  Widget _campaignField(AsyncValue<List<CampaignOverview>> campaigns) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: widget.slot == null
+          ? _campaignSelector(campaigns)
+          : InputDecorator(
+              decoration: const InputDecoration(labelText: 'Campagne'),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(widget.slot!.campaignTitle),
+              ),
+            ),
+    );
+  }
+
+  Widget _campaignSelector(AsyncValue<List<CampaignOverview>> campaigns) {
+    return campaigns.when(
+      loading: () => const LinearProgressIndicator(),
+      error: (error, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Impossible de charger les campagnes : $error',
+            style: const TextStyle(color: AppColors.error),
+          ),
+          TextButton(
+            onPressed: () => ref.invalidate(adminCampaignsProvider),
+            child: const Text('Réessayer'),
+          ),
+        ],
+      ),
+      data: (items) {
+        final options = <({String id, String title})>[
+          for (final item in items)
+            if (item.campaign.status.acceptsCommitments)
+              (id: item.campaign.id, title: item.campaign.title),
+        ];
+        if (options.isEmpty) {
+          return const Text(
+            'Aucune campagne en cours. Activez une campagne avant de créer une mission.',
+          );
+        }
+        final selectedId = options.any((item) => item.id == _campaignId)
+            ? _campaignId
+            : null;
+        return DropdownButtonFormField<String>(
+          key: ValueKey(options.map((item) => item.id).join('|')),
+          initialValue: selectedId,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Campagne *'),
+          items: [
+            for (final item in options)
+              DropdownMenuItem(
+                value: item.id,
+                child: Text(item.title, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: (value) {
+            if (value == null) return;
+            setState(() {
+              _campaignId = value;
+              _campaignTitle = options
+                  .firstWhere((item) => item.id == value)
+                  .title;
+            });
+          },
+          validator: (value) =>
+              value == null ? 'Sélectionnez une campagne.' : null,
+        );
+      },
     );
   }
 
@@ -831,6 +900,12 @@ class _SlotEditorDialogState extends State<_SlotEditorDialog> {
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
+    if (_campaignId == null || _campaignTitle == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sélectionnez une campagne disponible.')),
+      );
+      return;
+    }
     if (!_endsAt.isAfter(_startsAt)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('La fin doit être après le début.')),
@@ -840,8 +915,8 @@ class _SlotEditorDialogState extends State<_SlotEditorDialog> {
     Navigator.pop(
       context,
       _SlotFormResult(
-        campaignId: _campaignId.text.trim(),
-        campaignTitle: _campaignTitle.text.trim(),
+        campaignId: _campaignId!,
+        campaignTitle: _campaignTitle!,
         title: _title.text.trim(),
         startsAt: _startsAt,
         endsAt: _endsAt,

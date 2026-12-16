@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../auth/data/auth_providers.dart';
 
@@ -10,14 +13,14 @@ class ProfileRepository {
   ProfileRepository({
     required FirebaseFirestore firestore,
     required FirebaseAuth auth,
-    required FirebaseStorage storage,
+    required LocalProfileImageStore localImages,
   }) : _firestore = firestore,
        _auth = auth,
-       _storage = storage;
+       _localImages = localImages;
 
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
-  final FirebaseStorage _storage;
+  final LocalProfileImageStore _localImages;
 
   Future<void> updateDetails({
     required String userId,
@@ -39,13 +42,15 @@ class ProfileRepository {
     required XFile image,
   }) async {
     _requireCurrentUser(userId);
-    final url = await _uploadUserImage(
+    await _localImages.save(
       userId: userId,
+      kind: LocalProfileImageKind.profile,
       image: image,
-      name: 'profile',
     );
-    await _firestore.collection('users').doc(userId).update({'photoUrl': url});
-    await _auth.currentUser!.updatePhotoURL(url);
+  }
+
+  Future<String?> getLocalPhotoPath(String userId) {
+    return _localImages.getPath(userId, LocalProfileImageKind.profile);
   }
 
   Future<void> updateCoverPhoto({
@@ -53,46 +58,15 @@ class ProfileRepository {
     required XFile image,
   }) async {
     _requireCurrentUser(userId);
-    final url = await _uploadUserImage(
+    await _localImages.save(
       userId: userId,
+      kind: LocalProfileImageKind.cover,
       image: image,
-      name: 'cover',
     );
-    await _firestore.collection('users').doc(userId).update({
-      'coverPhotoUrl': url,
-    });
   }
 
-  Future<String> _uploadUserImage({
-    required String userId,
-    required XFile image,
-    required String name,
-  }) async {
-    final extension = image.name.split('.').last.toLowerCase();
-    final contentType = switch (extension) {
-      'png' => 'image/png',
-      'webp' => 'image/webp',
-      'heic' || 'heif' => 'image/heic',
-      _ => 'image/jpeg',
-    };
-    final reference = _storage.ref('users/$userId/$name.$extension');
-    final upload = reference.putData(
-      await image.readAsBytes(),
-      SettableMetadata(contentType: contentType),
-    );
-    final snapshot = await upload;
-    try {
-      return await snapshot.ref.getDownloadURL();
-    } on FirebaseException catch (error) {
-      throw FirebaseException(
-        plugin: error.plugin,
-        code: error.code,
-        message:
-            'Le fichier a été téléversé, mais son URL est introuvable '
-            '(${reference.name}) : ${error.message}',
-        stackTrace: error.stackTrace,
-      );
-    }
+  Future<String?> getLocalCoverPhotoPath(String userId) {
+    return _localImages.getPath(userId, LocalProfileImageKind.cover);
   }
 
   Future<PersonalActivityStats> loadActivity(String userId) async {
@@ -118,6 +92,60 @@ class ProfileRepository {
       throw StateError('Cette opération est réservée au compte connecté.');
     }
   }
+}
+
+enum LocalProfileImageKind { profile, cover }
+
+class LocalProfileImageStore {
+  LocalProfileImageStore({required Future<Directory> Function() getDirectory})
+    : _getDirectory = getDirectory;
+
+  final Future<Directory> Function() _getDirectory;
+
+  Future<String?> getPath(String userId, LocalProfileImageKind kind) async {
+    final preferences = await SharedPreferences.getInstance();
+    final path = preferences.getString(_preferenceKey(userId, kind));
+    if (path == null || await File(path).exists()) return path;
+    await preferences.remove(_preferenceKey(userId, kind));
+    return null;
+  }
+
+  Future<String> save({
+    required String userId,
+    required LocalProfileImageKind kind,
+    required XFile image,
+  }) async {
+    final directory = await _getDirectory();
+    final photoDirectory = Directory(
+      '${directory.path}${Platform.pathSeparator}profile_images',
+    );
+    await photoDirectory.create(recursive: true);
+
+    final extension = image.name.contains('.')
+        ? image.name.split('.').last.toLowerCase()
+        : 'jpg';
+    final safeExtension =
+        const {'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'}.contains(extension)
+        ? extension
+        : 'jpg';
+    final path =
+        '${photoDirectory.path}${Platform.pathSeparator}'
+        '${userId}_${kind.name}.$safeExtension';
+    await File(path).writeAsBytes(await image.readAsBytes(), flush: true);
+
+    final preferences = await SharedPreferences.getInstance();
+    final saved = await preferences.setString(
+      _preferenceKey(userId, kind),
+      path,
+    );
+    if (!saved) {
+      throw StateError('Le chemin de la photo n’a pas pu être enregistré.');
+    }
+    return path;
+  }
+
+  String _preferenceKey(String userId, LocalProfileImageKind kind) =>
+      'local_${kind.name}_photo_$userId';
 }
 
 class PersonalActivityStats {
@@ -178,9 +206,25 @@ final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
   return ProfileRepository(
     firestore: ref.watch(firestoreProvider),
     auth: ref.watch(firebaseAuthProvider),
-    storage: ref.watch(firebaseStorageProvider),
+    localImages: LocalProfileImageStore(
+      getDirectory: getApplicationDocumentsDirectory,
+    ),
   );
 });
+
+final localProfilePhotoPathProvider = FutureProvider.family<String?, String>((
+  ref,
+  userId,
+) {
+  return ref.watch(profileRepositoryProvider).getLocalPhotoPath(userId);
+});
+
+final localProfileCoverPhotoPathProvider =
+    FutureProvider.family<String?, String>((ref, userId) {
+      return ref
+          .watch(profileRepositoryProvider)
+          .getLocalCoverPhotoPath(userId);
+    });
 
 final personalActivityProvider =
     FutureProvider.family<PersonalActivityStats, String>((ref, userId) {

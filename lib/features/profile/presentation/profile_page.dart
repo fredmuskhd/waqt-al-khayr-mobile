@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -28,6 +30,14 @@ class ProfilePage extends ConsumerWidget {
     }
 
     final profileValue = ref.watch(userProfileProvider(userId));
+    final localPhotoPath = ref
+        .watch(localProfilePhotoPathProvider(userId))
+        .asData
+        ?.value;
+    final localCoverPhotoPath = ref
+        .watch(localProfileCoverPhotoPathProvider(userId))
+        .asData
+        ?.value;
     final stats = ref.watch(personalActivityProvider(userId));
     return Scaffold(
       appBar: AppBar(
@@ -68,9 +78,18 @@ class ProfilePage extends ConsumerWidget {
             );
           }
           final coverPhotoUrl = profile.coverPhotoUrl;
-          final coverPhotoImage = coverPhotoUrl == null || coverPhotoUrl.isEmpty
+          final ImageProvider<Object>? coverPhotoImage =
+              localCoverPhotoPath != null
+              ? FileImage(File(localCoverPhotoPath))
+              : coverPhotoUrl == null || coverPhotoUrl.isEmpty
               ? null
               : NetworkImage(coverPhotoUrl);
+          final ImageProvider<Object>? profilePhotoImage =
+              localPhotoPath != null
+              ? FileImage(File(localPhotoPath))
+              : profile.photoUrl == null || profile.photoUrl!.isEmpty
+              ? null
+              : NetworkImage(profile.photoUrl!);
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
@@ -141,14 +160,8 @@ class ProfilePage extends ConsumerWidget {
                               CircleAvatar(
                                 radius: 48,
                                 backgroundColor: const Color(0xFFE9F5EF),
-                                backgroundImage:
-                                    profile.photoUrl == null ||
-                                        profile.photoUrl!.isEmpty
-                                    ? null
-                                    : NetworkImage(profile.photoUrl!),
-                                child:
-                                    profile.photoUrl == null ||
-                                        profile.photoUrl!.isEmpty
+                                backgroundImage: profilePhotoImage,
+                                child: profilePhotoImage == null
                                     ? const Icon(
                                         CupertinoIcons.person_fill,
                                         color: AppColors.forest,
@@ -288,14 +301,6 @@ class ProfilePage extends ConsumerWidget {
                         context.push(isAdmin ? '/admin/passport' : '/passport'),
                   ),
                   _ProfileLink(
-                    icon: CupertinoIcons.bell,
-                    title: 'Préférences personnelles',
-                    subtitle: 'Notifications et rappels',
-                    onTap: () => context.push(
-                      isAdmin ? '/admin/user-preferences' : '/user-preferences',
-                    ),
-                  ),
-                  _ProfileLink(
                     icon: CupertinoIcons.lock_rotation,
                     title: 'Modifier le mot de passe',
                     subtitle: 'Sécurité de votre compte',
@@ -415,6 +420,7 @@ class ProfilePage extends ConsumerWidget {
       await ref
           .read(profileRepositoryProvider)
           .updatePhoto(userId: userId, image: image);
+      ref.invalidate(localProfilePhotoPathProvider(userId));
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Photo de profil mise à jour.')),
@@ -437,6 +443,14 @@ class ProfilePage extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Sélection de photo impossible : ${error.message}'),
+          ),
+        );
+      }
+    } on FileSystemException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Photo impossible à enregistrer : ${error.message}'),
           ),
         );
       }
@@ -463,6 +477,7 @@ class ProfilePage extends ConsumerWidget {
       await ref
           .read(profileRepositoryProvider)
           .updateCoverPhoto(userId: userId, image: image);
+      ref.invalidate(localProfileCoverPhotoPathProvider(userId));
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Photo de couverture mise à jour.')),
@@ -485,6 +500,14 @@ class ProfilePage extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Sélection de photo impossible : ${error.message}'),
+          ),
+        );
+      }
+    } on FileSystemException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Photo impossible à enregistrer : ${error.message}'),
           ),
         );
       }

@@ -45,6 +45,9 @@ class _MapPageState extends ConsumerState<MapPage> {
     final points = widget.campaignId == null
         ? ref.watch(mapPointsProvider)
         : ref.watch(mapPointsForCampaignProvider(widget.campaignId!));
+    final campaignPoints = ref.watch(
+      campaignMapPointsProvider(widget.campaignId),
+    );
     final pointsProvider = widget.campaignId == null
         ? mapPointsProvider
         : mapPointsForCampaignProvider(widget.campaignId!);
@@ -104,9 +107,18 @@ class _MapPageState extends ConsumerState<MapPage> {
           ),
         ),
         data: (allPoints) {
-          final visiblePoints = allPoints
+          final allMapPoints = [
+            ...allPoints,
+            ...campaignPoints.asData?.value ?? const <MapPoint>[],
+          ];
+          final visiblePoints = allMapPoints
               .where((point) => _filter == null || point.type == _filter)
               .toList(growable: false);
+          final focusedPoint = widget.campaignId == null
+              ? null
+              : allMapPoints
+                    .where((point) => point.id == 'campaign-${widget.campaignId}')
+                    .firstOrNull;
           return Column(
             children: [
               _MapFilters(
@@ -123,9 +135,14 @@ class _MapPageState extends ConsumerState<MapPage> {
                   children: [
                     FlutterMap(
                       mapController: _mapController,
-                      options: const MapOptions(
-                        initialCenter: LatLng(20, 0),
-                        initialZoom: 2.5,
+                      options: MapOptions(
+                        initialCenter: focusedPoint == null
+                            ? const LatLng(33.5731, -7.5898)
+                            : LatLng(
+                                focusedPoint.latitude,
+                                focusedPoint.longitude,
+                              ),
+                        initialZoom: focusedPoint == null ? 5 : 13,
                         minZoom: 2,
                         maxZoom: 18,
                       ),
@@ -133,7 +150,8 @@ class _MapPageState extends ConsumerState<MapPage> {
                         TileLayer(
                           urlTemplate:
                               'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName: 'org.waqtalkhayr.app',
+                          userAgentPackageName:
+                              'com.waqtalkhayr.waqt_al_khayr_mobile',
                           maxNativeZoom: 19,
                         ),
                         MarkerLayer(
@@ -194,11 +212,32 @@ class _MapPageState extends ConsumerState<MapPage> {
                         right: AppSpacing.md,
                         top: AppSpacing.md,
                         child: _MapNotice(
-                          text: allPoints.isEmpty
+                          text: campaignPoints.hasError
+                              ? 'Les campagnes n’ont pas pu être chargées : ${campaignPoints.error}'
+                              : allMapPoints.isEmpty
                               ? widget.campaignId == null
-                                    ? 'Les points solidaires apparaîtront ici dès leur publication.'
+                                    ? 'Aucun point à afficher pour le moment. Publiez une campagne avec des coordonnées ou ajoutez un lieu de collecte.'
                                     : 'Aucun lieu actif n’est associé à cette campagne.'
                               : 'Aucun lieu dans cette catégorie.',
+                        ),
+                      ),
+                    if (campaignPoints.hasError && visiblePoints.isNotEmpty)
+                      Positioned(
+                        left: AppSpacing.md,
+                        right: AppSpacing.md,
+                        top: AppSpacing.md,
+                        child: _MapNotice(
+                          text:
+                              'Les campagnes ne peuvent pas être chargées : ${campaignPoints.error}',
+                        ),
+                      ),
+                    if (campaignPoints.isLoading && allMapPoints.isEmpty)
+                      const Positioned(
+                        left: AppSpacing.md,
+                        right: AppSpacing.md,
+                        top: AppSpacing.md,
+                        child: _MapNotice(
+                          text: 'Chargement des campagnes et des lieux…',
                         ),
                       ),
                     if (_selected != null)

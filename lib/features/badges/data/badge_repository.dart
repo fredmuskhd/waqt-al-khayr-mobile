@@ -66,28 +66,12 @@ class BadgeRepository {
 
     final results = await Future.wait([
       _firestore
-          .collection('donations')
-          .where('userId', isEqualTo: userId)
-          .get(),
-      _firestore
-          .collection('donations')
-          .where('donorId', isEqualTo: userId)
-          .get(),
-      _firestore
           .collection('commitments')
           .where('userId', isEqualTo: userId)
           .get(),
       _firestore
-          .collection('commitments')
-          .where('donorId', isEqualTo: userId)
-          .get(),
-      _firestore
           .collection('attendance')
           .where('userId', isEqualTo: userId)
-          .get(),
-      _firestore
-          .collection('attendance')
-          .where('volunteerId', isEqualTo: userId)
           .get(),
       _firestore
           .collection('user_badges')
@@ -95,22 +79,20 @@ class BadgeRepository {
           .get(),
     ]);
 
-    final donations = _uniqueById([...results[0].docs, ...results[1].docs]);
-    final commitments = _uniqueById([
-      ...results[2].docs,
-      ...results[3].docs,
-    ]).where((document) {
-      return document.data()['type'] == 'donation' && _isCompleted(document);
-    }).toList(growable: false);
-    final attendance = _uniqueById([...results[4].docs, ...results[5].docs])
+    final commitments = results[0].docs
+        .where((document) {
+          return document.data()['type'] == 'donation' &&
+              _isCompleted(document);
+        })
+        .toList(growable: false);
+    final attendance = results[1].docs
         .where(_isAttended)
         .toList(growable: false);
     final earnedDocs = {
-      for (final document in results[6].docs)
+      for (final document in results[2].docs)
         document.data()['badgeId'] as String? ?? document.id: document,
     };
-    final totalActions =
-        donations.length + commitments.length + attendance.length;
+    final totalActions = commitments.length + attendance.length;
     final badgeProgress = <PassportProgress>[];
     for (final definition in definitions) {
       final progress = definition.id == 'hands_in_action'
@@ -150,14 +132,6 @@ class BadgeRepository {
   bool _isAttended(QueryDocumentSnapshot<Map<String, dynamic>> document) {
     final status = document.data()['status'];
     return status == 'checkedIn' || status == 'checkedOut';
-  }
-
-  List<QueryDocumentSnapshot<Map<String, dynamic>>> _uniqueById(
-    List<QueryDocumentSnapshot<Map<String, dynamic>>> documents,
-  ) {
-    return {
-      for (final document in documents) document.id: document,
-    }.values.toList(growable: false);
   }
 }
 

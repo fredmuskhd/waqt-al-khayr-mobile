@@ -4,11 +4,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../../core/errors/domain_exception.dart';
-import '../../../../../core/location/user_position_provider.dart';
 import '../../../../../core/session/current_user_provider.dart';
 import '../../../../../core/utils/formatters.dart';
 import '../../../../../core/utils/id_generator.dart';
@@ -54,10 +54,12 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
   final _address = TextEditingController();
   final _latitude = TextEditingController();
   final _longitude = TextEditingController();
+  final _customCategoryName = TextEditingController();
 
   late final String _campaignId = widget.campaignId ?? newId();
   Campaign? _existing;
   String? _categoryId;
+  String get _customCategoryId => 'custom-$_campaignId';
   List<String> _extraCategoryIds = [];
   String? _coverImage;
   DateTime? _start;
@@ -96,6 +98,7 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
       _address,
       _latitude,
       _longitude,
+      _customCategoryName,
     ]) {
       c.addListener(_onFieldChanged);
     }
@@ -111,6 +114,7 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
       _address,
       _latitude,
       _longitude,
+      _customCategoryName,
     ]) {
       c.dispose();
     }
@@ -144,6 +148,7 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
       _latitude.text = campaign.latitude?.toString() ?? '';
       _longitude.text = campaign.longitude?.toString() ?? '';
       _categoryId = campaign.categoryId;
+      _customCategoryName.text = campaign.customCategoryName ?? '';
       _extraCategoryIds = List.of(campaign.additionalCategoryIds);
       _coverImage = campaign.coverImage;
       _start = campaign.startDate;
@@ -164,6 +169,9 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
       description: _description.text.trim(),
       coverImage: _coverImage,
       categoryId: _categoryId,
+      customCategoryName: _categoryId == _customCategoryId
+          ? _customCategoryName.text.trim()
+          : null,
       additionalCategoryIds: _extraCategoryIds,
       organizerId: _existing?.organizerId ?? ref.read(currentUserProvider).id,
       startDate: _start,
@@ -201,6 +209,16 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
     );
     final latText = _latitude.text.trim();
     final lngText = _longitude.text.trim();
+    if (_categoryId == _customCategoryId) {
+      final name = _customCategoryName.text.trim();
+      if (name.length < 2) {
+        errors[CampaignField.category] =
+            'Saisissez un nom de catégorie (2 caractères minimum).';
+      } else if (name.length > 50) {
+        errors[CampaignField.category] =
+            'Le nom de la catégorie ne peut pas dépasser 50 caractères.';
+      }
+    }
     if ((latText.isNotEmpty &&
             NeedValidator.parseQuantity(latText) == null) ||
         (lngText.isNotEmpty &&
@@ -271,7 +289,15 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
         status: previewStatus,
         title: campaign.title.isEmpty ? 'Titre de la campagne' : null,
       ),
-      category: categories.where((c) => c.id == _categoryId).firstOrNull,
+      category: categories.where((c) => c.id == _categoryId).firstOrNull ??
+          (_categoryId == _customCategoryId &&
+                  _customCategoryName.text.trim().isNotEmpty
+              ? CampaignCategory(
+                  id: _customCategoryId,
+                  name: _customCategoryName.text.trim(),
+                  iconName: 'heart',
+                )
+              : null),
       needs: _buildNeeds().where((n) => n.isActive && n.name.isNotEmpty).toList(),
     );
     context.push(CampaignPaths.preview, extra: overview);
@@ -409,6 +435,21 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
     });
   }
 
+  void _toggleCustomCategory() {
+    setState(() {
+      final selected = [?_categoryId, ..._extraCategoryIds];
+      if (selected.contains(_customCategoryId)) {
+        selected.remove(_customCategoryId);
+        _categoryId = selected.isEmpty ? null : selected.first;
+        _extraCategoryIds = selected.length > 1 ? selected.sublist(1) : [];
+      } else {
+        selected.removeWhere((id) => id == _customCategoryId);
+        _categoryId = _customCategoryId;
+        _extraCategoryIds = selected;
+      }
+    });
+  }
+
   void _addNeed() {
     setState(() => _needs.add(_NeedDraft(onChanged: _onFieldChanged)));
   }
@@ -522,6 +563,11 @@ class _CampaignFormPageState extends ConsumerState<CampaignFormPage> {
                   ..._extraCategoryIds,
                 ],
                 onToggleCategory: _toggleCategory,
+                customCategoryName: _customCategoryName,
+                customCategorySelected:
+                    _categoryId == _customCategoryId ||
+                    _extraCategoryIds.contains(_customCategoryId),
+                onToggleCustomCategory: _toggleCustomCategory,
                 coverImage: _coverImage,
                 onPickCover: _pickCover,
                 onRemoveCover: () => setState(() => _coverImage = null),
@@ -727,6 +773,9 @@ class _InfoStep extends StatelessWidget {
     required this.categories,
     required this.selectedIds,
     required this.onToggleCategory,
+    required this.customCategoryName,
+    required this.customCategorySelected,
+    required this.onToggleCustomCategory,
     required this.coverImage,
     required this.onPickCover,
     required this.onRemoveCover,
@@ -738,6 +787,9 @@ class _InfoStep extends StatelessWidget {
   final List<CampaignCategory> categories;
   final List<String> selectedIds;
   final ValueChanged<String> onToggleCategory;
+  final TextEditingController customCategoryName;
+  final bool customCategorySelected;
+  final VoidCallback onToggleCustomCategory;
   final String? coverImage;
   final VoidCallback onPickCover;
   final VoidCallback onRemoveCover;
@@ -791,9 +843,29 @@ class _InfoStep extends StatelessWidget {
                 selected: selectedIds.contains(cat.id),
                 onSelected: (_) => onToggleCategory(cat.id),
               ),
+            ChoiceChip(
+              avatar: const Icon(CupertinoIcons.add, size: 16),
+              label: const Text('Autre'),
+              selected: customCategorySelected,
+              onSelected: (_) => onToggleCustomCategory(),
+            ),
           ],
         ),
-        if (errors[CampaignField.category] != null)
+        if (customCategorySelected) ...[
+          const SizedBox(height: 8),
+          TextField(
+            controller: customCategoryName,
+            maxLength: 50,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: 'Nom de la catégorie *',
+              hintText: 'Ex. Soutien scolaire',
+              errorText: errors[CampaignField.category],
+            ),
+          ),
+        ],
+        if (!customCategorySelected &&
+            errors[CampaignField.category] != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
@@ -872,7 +944,7 @@ class _DateTile extends StatelessWidget {
   }
 }
 
-class _LocationStep extends ConsumerWidget {
+class _LocationStep extends StatefulWidget {
   const _LocationStep({
     required this.name,
     required this.address,
@@ -888,8 +960,65 @@ class _LocationStep extends ConsumerWidget {
   final Map<String, String> errors;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final position = ref.watch(userPositionProvider).value;
+  State<_LocationStep> createState() => _LocationStepState();
+}
+
+class _LocationStepState extends State<_LocationStep> {
+  bool _locating = false;
+
+  Future<void> _useCurrentPosition() async {
+    setState(() => _locating = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        _showLocationMessage('Activez la localisation de votre appareil.');
+        return;
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        _showLocationMessage(
+          permission == LocationPermission.deniedForever
+              ? 'Autorisez la localisation dans les réglages de l’application.'
+              : 'L’accès à votre position a été refusé.',
+        );
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition();
+      if (!mounted) return;
+      widget.latitude.text = position.latitude.toStringAsFixed(6);
+      widget.longitude.text = position.longitude.toStringAsFixed(6);
+    } on LocationServiceDisabledException {
+      _showLocationMessage('Activez la localisation de votre appareil.');
+    } on PermissionDeniedException {
+      _showLocationMessage('L’accès à votre position a été refusé.');
+    } on PlatformException catch (error) {
+      _showLocationMessage(
+        'Position indisponible : ${error.message ?? error.code}',
+      );
+    } catch (error) {
+      _showLocationMessage('Impossible de récupérer votre position : $error');
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  void _showLocationMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = widget.name;
+    final address = widget.address;
+    final latitude = widget.latitude;
+    final longitude = widget.longitude;
+    final errors = widget.errors;
     const numberKeyboard =
         TextInputType.numberWithOptions(decimal: true, signed: true);
     final numberFilter = [
@@ -950,17 +1079,16 @@ class _LocationStep extends ConsumerWidget {
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
-            onPressed: position == null
-                ? null
-                : () {
-                    latitude.text = position.latitude.toStringAsFixed(6);
-                    longitude.text = position.longitude.toStringAsFixed(6);
-                  },
-            icon: const Icon(CupertinoIcons.location_fill),
+            onPressed: _locating ? null : _useCurrentPosition,
+            icon: _locating
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(CupertinoIcons.location_fill),
             label: Text(
-              position == null
-                  ? 'Position actuelle indisponible'
-                  : 'Utiliser ma position actuelle',
+              _locating ? 'Localisation…' : 'Utiliser ma position actuelle',
             ),
           ),
         ),

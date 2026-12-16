@@ -13,9 +13,6 @@ class ReportRepository {
     final snapshots = await Future.wait([
       _firestore.collection('campaigns').get(),
       _firestore.collection('commitments').get(),
-      _firestore.collection('donations').get(),
-      _firestore.collection('volunteer_slots').get(),
-      _firestore.collection('volunteers').get(),
       _firestore.collection('needs').get(),
       _firestore.collection('need_transactions').get(),
     ]);
@@ -42,17 +39,14 @@ class ReportRepository {
 
     final campaigns = snapshots[0].docs;
     final commitments = withinPeriod(snapshots[1]);
-    final donations = withinPeriod(snapshots[2]);
     final donationCommitments = commitments
         .where((document) => document.data()['type'] == 'donation')
         .toList(growable: false);
     final volunteerCommitments = commitments
         .where((document) => document.data()['type'] == 'volunteer')
         .toList(growable: false);
-    final volunteerSlots = withinPeriod(snapshots[3]);
-    final volunteers = withinPeriod(snapshots[4]);
-    final needs = snapshots[5].docs;
-    final transactions = withinPeriod(snapshots[6]);
+    final needs = snapshots[2].docs;
+    final transactions = withinPeriod(snapshots[3]);
     final campaignTitles = {
       for (final campaign in campaigns)
         campaign.id:
@@ -68,16 +62,12 @@ class ReportRepository {
     );
 
     final donorIds = <String>{};
-    for (final document in [...donations, ...donationCommitments]) {
+    for (final document in donationCommitments) {
       final userId = _stringField(document.data(), const ['userId', 'donorId']);
       if (userId != null) donorIds.add(userId);
     }
     final volunteerIds = <String>{};
-    for (final document in [
-      ...volunteerCommitments,
-      ...volunteers,
-      ...volunteerSlots,
-    ]) {
+    for (final document in volunteerCommitments) {
       final userId = _stringField(document.data(), const [
         'userId',
         'volunteerId',
@@ -100,14 +90,9 @@ class ReportRepository {
             .map((campaign) {
               final campaignId = campaign.id;
               final data = campaign.data();
-              final campaignDonations = [
-                ...donations.where(
+              final campaignDonations = donationCommitments.where(
                   (document) => _campaignId(document.data()) == campaignId,
-                ),
-                ...donationCommitments.where(
-                  (document) => _campaignId(document.data()) == campaignId,
-                ),
-              ];
+                );
               final campaignCommitments = commitments.where(
                 (document) => _campaignId(document.data()) == campaignId,
               );
@@ -172,9 +157,8 @@ class ReportRepository {
       beneficiaryAid: beneficiaryAid,
       urgentNeedCount: needs.where(_isUrgentNeed).length,
       activity: _buildActivity(
-        [...donations, ...donationCommitments],
+        donationCommitments,
         volunteerCommitments,
-        volunteers,
         now,
         period,
       ),
@@ -237,7 +221,6 @@ class ReportRepository {
 
   List<ReportActivity> _buildActivity(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> donations,
-    List<QueryDocumentSnapshot<Map<String, dynamic>>> volunteerSlots,
     List<QueryDocumentSnapshot<Map<String, dynamic>>> volunteers,
     DateTime now,
     ReportPeriod period,
@@ -279,7 +262,7 @@ class ReportRepository {
             '${_monthLabel(start.month)} ${start.year.toString().substring(2)}',
         },
         donations: donations.where(inBucket).length,
-        volunteers: [...volunteerSlots, ...volunteers].where(inBucket).length,
+        volunteers: volunteers.where(inBucket).length,
       );
     });
   }
